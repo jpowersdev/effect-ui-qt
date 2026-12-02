@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Tasks",
+    "slug": "effect-ui-tasks",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": { "package": "dev.powers.tasks" },
+    "ios": { "bundleIdentifier": "dev.powers.tasks" }
+  }
+}

@@ -1,0 +1,582 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c95936ba98b13d68d06b8021ca49430ec64e0208..d6b4f473b8fe4ca24351e3617bd12bad0fd755cf 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -30,6 +30,7 @@ add_library(${CORE_WIDGETS_ADDON} SHARED
+     "${PROJECT_SOURCE_DIR}/src/cpp/lib/core/YogaWidget/yogawidget.cpp"
+     "${PROJECT_SOURCE_DIR}/src/cpp/include/nodegui/core/WrapperCache/wrappercache.h"
+     "${PROJECT_SOURCE_DIR}/src/cpp/lib/core/WrapperCache/wrappercache.cpp"
++    "${PROJECT_SOURCE_DIR}/src/cpp/lib/core/Simulate/simulate.cpp"
+     # core deps
+     "${PROJECT_SOURCE_DIR}/src/cpp/include/deps/yoga/log.cpp"
+     "${PROJECT_SOURCE_DIR}/src/cpp/include/deps/yoga/Utils.cpp"
+@@ -283,4 +284,5 @@ target_link_libraries(${CORE_WIDGETS_ADDON} PRIVATE
+     Qt6::Gui
+     Qt6::Svg
+     Qt6::SvgWidgets
++    Qt6::Test
+ )
+diff --git a/config/qt.cmake b/config/qt.cmake
+index ac64f96743d7343c4bff7b5b9576c773579a6423..5c07816cc483d64dabd7019dd11b4a36c3fc8ca6 100644
+--- a/config/qt.cmake
++++ b/config/qt.cmake
+@@ -20,6 +20,6 @@ macro(AddQtSupport addonName)
+     message(STATUS "Using Qt installation for ${addonName} QT_CMAKE_HOME_DIR:${QT_CMAKE_HOME_DIR}")
+ 
+     list(APPEND CMAKE_PREFIX_PATH "${QT_CMAKE_HOME_DIR}/../../..")
+-    find_package(Qt6 REQUIRED COMPONENTS Widgets Gui Core Svg SvgWidgets)
++    find_package(Qt6 REQUIRED COMPONENTS Widgets Gui Core Svg SvgWidgets Test)
+ 
+ endmacro(AddQtSupport addonName)
+diff --git a/dist/lib/QtWidgets/QAction.d.ts b/dist/lib/QtWidgets/QAction.d.ts
+index bcd45a79400845e7c664d72fcc126bb5954b833f..1c6a25a680eb6a64d19939bd32215191f6537dce 100644
+--- a/dist/lib/QtWidgets/QAction.d.ts
++++ b/dist/lib/QtWidgets/QAction.d.ts
+@@ -39,6 +39,8 @@ export declare class QAction extends QObject<QActionSignals> {
+     isCheckable(): boolean;
+     setCheckable(isCheckable: boolean): void;
+     isChecked(): boolean;
++    /** Activates the action as a click in its menu does: toggles a checkable one, then emits triggered. */
++    trigger(): void;
+     setChecked(isChecked: boolean): void;
+     isSeparator(): boolean;
+     setSeparator(isSeparator: boolean): void;
+diff --git a/dist/lib/QtWidgets/QAction.js b/dist/lib/QtWidgets/QAction.js
+index 7b59eebd86421a48b0232c4e11a1daf101f43a09..f2f08cc2a509089ba6db60b7bbf822bdfeba4407 100644
+--- a/dist/lib/QtWidgets/QAction.js
++++ b/dist/lib/QtWidgets/QAction.js
+@@ -72,6 +72,10 @@ class QAction extends QObject_1.QObject {
+     isChecked() {
+         return this.native.isChecked();
+     }
++    /** Activates the action as a click in its menu does: toggles a checkable one, then emits triggered. */
++    trigger() {
++        this.native.trigger();
++    }
+     setChecked(isChecked) {
+         this.native.setChecked(isChecked);
+     }
+diff --git a/dist/lib/QtWidgets/QMenu.d.ts b/dist/lib/QtWidgets/QMenu.d.ts
+index 46c987e2981189efe05b365e2033f5eef1b665fd..6f5e74016c95b021fed470d0adf7be53a81bc3c7 100644
+--- a/dist/lib/QtWidgets/QMenu.d.ts
++++ b/dist/lib/QtWidgets/QMenu.d.ts
+@@ -27,6 +27,7 @@ export declare class QMenu extends QWidget<QMenuSignals> {
+     actionAt(pt: QPoint): QAction;
+     actionGeometry(act: QAction): QRect;
+     activeAction(): QAction;
++    addMenu(menu: QMenu): QMenu;
+     addMenu(title: string): QMenu;
+     addMenu(icon: QIcon, title: string): QMenu;
+     addSection(text: string): QAction;
+diff --git a/dist/lib/QtWidgets/QMenu.js b/dist/lib/QtWidgets/QMenu.js
+index 78665c683ae2e73a196b092cbe1137997b36ffc3..7d4ab64b5ac1ab31c1fbe13ae9f07189f1a24c4c 100644
+--- a/dist/lib/QtWidgets/QMenu.js
++++ b/dist/lib/QtWidgets/QMenu.js
+@@ -71,8 +71,12 @@ class QMenu extends QWidget_1.QWidget {
+         return WrapperCache_1.wrapperCache.getWrapper(this.native.activeAction());
+     }
+     addMenu(titleOrIcon, title) {
++        if (titleOrIcon instanceof QMenu) {
++            this.addAction(titleOrIcon.menuAction());
++            return titleOrIcon;
++        }
+         if (typeof titleOrIcon === 'string') {
+-            return WrapperCache_1.wrapperCache.getWrapper(this.native.addMenu_1(title));
++            return WrapperCache_1.wrapperCache.getWrapper(this.native.addMenu_1(titleOrIcon));
+         }
+         else {
+             return WrapperCache_1.wrapperCache.getWrapper(this.native.addMenu_2(titleOrIcon.native, title));
+diff --git a/dist/lib/QtWidgets/QMessageBox.js b/dist/lib/QtWidgets/QMessageBox.js
+index 447faf6424cb7e273960a7774c9e6a1c0f312732..f8602a72c2caa1dedbb688f389cdc0190aa1bdcc 100644
+--- a/dist/lib/QtWidgets/QMessageBox.js
++++ b/dist/lib/QtWidgets/QMessageBox.js
+@@ -79,7 +79,7 @@ class QMessageBox extends QDialog_1.QDialog {
+         return this.property('detailedText').toString();
+     }
+     setDefaultButton(button) {
+-        this.native.setDefaultButton(button);
++        this.native.setDefaultButton(button.native);
+     }
+     addButton(button, role = ButtonRole.NoRole) {
+         this.native.addButton(button.native, role);
+diff --git a/dist/lib/QtWidgets/QPlainTextEdit.d.ts b/dist/lib/QtWidgets/QPlainTextEdit.d.ts
+index f442fb11abea0f39f7111e6f509e7538a4c19c98..c902926f17e2b58c4d26409bb63f832d2892c3a1 100644
+--- a/dist/lib/QtWidgets/QPlainTextEdit.d.ts
++++ b/dist/lib/QtWidgets/QPlainTextEdit.d.ts
+@@ -40,6 +40,10 @@ export declare class QPlainTextEdit extends QAbstractScrollArea<QPlainTextEditSi
+     setLineWrapMode(mode: LineWrapMode): void;
+     lineWrapMode(): LineWrapMode;
+     insertPlainText(text: string | number): void;
++    /** The text cursor's position, in characters from the start. */
++    cursorPosition(): number;
++    /** Moves the text cursor, clamped to the text. */
++    setCursorPosition(position: number): void;
+ }
+ export declare enum LineWrapMode {
+     NoWrap = 0,
+diff --git a/dist/lib/QtWidgets/QPlainTextEdit.js b/dist/lib/QtWidgets/QPlainTextEdit.js
+index 26666fc879e15c9d56f7ed942afccba42d88dfa1..7ac248889298db9e33d069ce4de71e7e2c810409 100644
+--- a/dist/lib/QtWidgets/QPlainTextEdit.js
++++ b/dist/lib/QtWidgets/QPlainTextEdit.js
+@@ -74,6 +74,14 @@ class QPlainTextEdit extends QAbstractScrollArea_1.QAbstractScrollArea {
+     insertPlainText(text) {
+         this.native.insertPlainText(`${text}`);
+     }
++    /** The text cursor's position, in characters from the start. */
++    cursorPosition() {
++        return this.native.cursorPosition();
++    }
++    /** Moves the text cursor, clamped to the text. */
++    setCursorPosition(position) {
++        this.native.setCursorPosition(position);
++    }
+ }
+ exports.QPlainTextEdit = QPlainTextEdit;
+ WrapperCache_1.wrapperCache.registerWrapper('QPlainTextEditWrap', QPlainTextEdit);
+diff --git a/dist/lib/QtWidgets/QTabWidget.js b/dist/lib/QtWidgets/QTabWidget.js
+index fb08ee99ebcf9b57f0d032f94eca76c288cbdf06..ae4e1b99ac1a420b1ea4c0e5e60da3bf161c032c 100644
+--- a/dist/lib/QtWidgets/QTabWidget.js
++++ b/dist/lib/QtWidgets/QTabWidget.js
+@@ -55,7 +55,7 @@ class QTabWidget extends QWidget_1.QWidget {
+      */
+     addTab(page, iconOrLabel, label) {
+         let index;
+-        if (iconOrLabel instanceof String) {
++        if (typeof iconOrLabel === 'string' || iconOrLabel instanceof String) {
+             index = this.native.addTab_2(page.native, iconOrLabel);
+         }
+         else if (iconOrLabel instanceof QIcon_1.QIcon && label !== undefined) {
+@@ -76,12 +76,13 @@ class QTabWidget extends QWidget_1.QWidget {
+      */
+     insertTab(index, page, iconOrLabel, label) {
+         let newIndex;
+-        if (iconOrLabel instanceof String) {
++        if (typeof iconOrLabel === 'string' || iconOrLabel instanceof String) {
+             newIndex = this.native.insertTab_3(index, page.native, iconOrLabel);
+         }
+         else if (iconOrLabel instanceof QIcon_1.QIcon && label !== undefined) {
+             newIndex = this.native.insertTab_4(index, page.native, iconOrLabel.native, label);
+         }
++        page.setFlexNodeSizeControlled(true);
+         return newIndex;
+     }
+     indexOf(widget) {
+@@ -103,9 +104,11 @@ class QTabWidget extends QWidget_1.QWidget {
+         return this.native.currentIndex();
+     }
+     removeTab(index) {
+-        this.native.removeTab(index);
+         const toRemove = this.widget(index);
+-        toRemove.setFlexNodeSizeControlled(false);
++        this.native.removeTab(index);
++        if (toRemove) {
++            toRemove.setFlexNodeSizeControlled(false);
++        }
+     }
+     setTabsClosable(closeable) {
+         this.native.setTabsClosable(closeable);
+diff --git a/dist/lib/QtWidgets/QWidget.d.ts b/dist/lib/QtWidgets/QWidget.d.ts
+index 38ebe5d9d76fce774823d61fa763a712fc85928b..2c9e31b428eba1f7d9a70ca2b77399ad72c2657b 100644
+--- a/dist/lib/QtWidgets/QWidget.d.ts
++++ b/dist/lib/QtWidgets/QWidget.d.ts
+@@ -38,6 +38,12 @@ export declare class QWidget<Signals extends QWidgetSignals = QWidgetSignals> ex
+     _rawInlineStyle: string;
+     type: string;
+     constructor(arg?: QWidget<QWidgetSignals> | NativeElement);
++    /**
++     * Synthesizes user input on this widget, for tests. Coordinates are
++     * relative to the widget and default to its center. Returns whether the
++     * event was accepted.
++     */
++    simulate(kind: SimulateKind, options?: SimulateOptions): boolean;
+     layout(): QLayout | null;
+     setLayout(layout: QLayout): void;
+     acceptDrops(): boolean;
+@@ -226,3 +232,24 @@ export interface QWidgetSignals extends QObjectSignals {
+         y: number;
+     }) => void;
+ }
++
++/** What `QWidget.simulate` synthesizes. */
++export type SimulateKind = 'mousePress' | 'mouseRelease' | 'mouseClick' | 'mouseDoubleClick' | 'mouseMove' | 'keyPress' | 'keyRelease' | 'keyClick' | 'keyClicks' | 'keySequence' | 'wheel' | 'drop' | 'contextMenu' | 'enter' | 'leave';
++/** Options for `QWidget.simulate`. */
++export interface SimulateOptions {
++    x?: number;
++    y?: number;
++    button?: 'left' | 'right' | 'middle';
++    /** Qt::KeyboardModifiers bits. */
++    modifiers?: number;
++    /** A Qt::Key code. */
++    key?: number;
++    text?: string;
++    /** A key sequence such as "Ctrl+S". */
++    keys?: string;
++    /** Wheel notches. */
++    deltaX?: number;
++    deltaY?: number;
++    /** Local files to drop. */
++    paths?: string[];
++}
+diff --git a/dist/lib/QtWidgets/QWidget.js b/dist/lib/QtWidgets/QWidget.js
+index 4349913ba0b54489c6084f2b9e5bdd56ee6dcb92..c4bd01b21461c87625f1d9209e5420ec58b682ce 100644
+--- a/dist/lib/QtWidgets/QWidget.js
++++ b/dist/lib/QtWidgets/QWidget.js
+@@ -57,6 +57,14 @@ class QWidget extends YogaWidget_1.YogaWidget {
+         this.setInlineStyle = (0, memoize_one_1.default)(this.setInlineStyle);
+         this.setObjectName = (0, memoize_one_1.default)(this.setObjectName);
+     }
++    /**
++     * Synthesizes user input on this widget, for tests. See `SimulateKind`.
++     * Coordinates are relative to the widget and default to its center.
++     * Returns whether the event was accepted.
++     */
++    simulate(kind, options = {}) {
++        return this.native.simulate(kind, options);
++    }
+     layout() {
+         return WrapperCache_1.wrapperCache.getWrapper(this.native.layout());
+     }
+diff --git a/src/cpp/include/nodegui/QtWidgets/QAction/qaction_wrap.h b/src/cpp/include/nodegui/QtWidgets/QAction/qaction_wrap.h
+index d0b382a11d11288ade2747d5402dc58454c9ab6d..818bb997b43a4876a6c8f45f5944361e93af4fe8 100644
+--- a/src/cpp/include/nodegui/QtWidgets/QAction/qaction_wrap.h
++++ b/src/cpp/include/nodegui/QtWidgets/QAction/qaction_wrap.h
+@@ -22,6 +22,7 @@ class DLL_EXPORT QActionWrap : public Napi::ObjectWrap<QActionWrap> {
+   static Napi::FunctionReference constructor;
+   // wrapped methods
+   Napi::Value setText(const Napi::CallbackInfo& info);
++  Napi::Value trigger(const Napi::CallbackInfo& info);
+   Napi::Value setEnabled(const Napi::CallbackInfo& info);
+   Napi::Value setIcon(const Napi::CallbackInfo& info);
+   Napi::Value setMenu(const Napi::CallbackInfo& info);
+diff --git a/src/cpp/include/nodegui/QtWidgets/QDialog/qdialog_macro.h b/src/cpp/include/nodegui/QtWidgets/QDialog/qdialog_macro.h
+index 3d7809b6ab4a2e0c230d7077455d521864187f1f..7e39b737b8586b4eff1de3e1ca4e95db36b112ca 100644
+--- a/src/cpp/include/nodegui/QtWidgets/QDialog/qdialog_macro.h
++++ b/src/cpp/include/nodegui/QtWidgets/QDialog/qdialog_macro.h
+@@ -83,6 +83,17 @@
+     Napi::Env env = this->emitOnNode.Env();                      \
+     Napi::HandleScope scope(env);                                \
+     this->emitOnNode.Call({Napi::String::New(env, "accepted")}); \
++  });                                                            \
++  QObject::connect(this, &QDialog::rejected, [=]() {             \
++    Napi::Env env = this->emitOnNode.Env();                      \
++    Napi::HandleScope scope(env);                                \
++    this->emitOnNode.Call({Napi::String::New(env, "rejected")}); \
++  });                                                            \
++  QObject::connect(this, &QDialog::finished, [=](int result) {   \
++    Napi::Env env = this->emitOnNode.Env();                      \
++    Napi::HandleScope scope(env);                                \
++    this->emitOnNode.Call({Napi::String::New(env, "finished"),   \
++                           Napi::Number::New(env, result)});     \
+   });
+ 
+ #endif  // QDIALOG_SIGNALS
+diff --git a/src/cpp/include/nodegui/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.h b/src/cpp/include/nodegui/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.h
+index b8d55b1519d9f8c067500d440d933d6eb34df4af..2bfd251a6861025319c4a6c4f49656d02e4e9df4 100644
+--- a/src/cpp/include/nodegui/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.h
++++ b/src/cpp/include/nodegui/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.h
+@@ -34,4 +34,6 @@ class DLL_EXPORT QPlainTextEditWrap
+   Napi::Value setLineWrapMode(const Napi::CallbackInfo &info);
+   Napi::Value lineWrapMode(const Napi::CallbackInfo &info);
+   Napi::Value insertPlainText(const Napi::CallbackInfo &info);
++  Napi::Value cursorPosition(const Napi::CallbackInfo &info);
++  Napi::Value setCursorPosition(const Napi::CallbackInfo &info);
+ };
+diff --git a/src/cpp/include/nodegui/QtWidgets/QWidget/qwidget_macro.h b/src/cpp/include/nodegui/QtWidgets/QWidget/qwidget_macro.h
+index 561df875792115d4388fb23c58f6bf1ae606b666..3e3fb23334f1a693283be9f4a7584e7f9af9ec5a 100644
+--- a/src/cpp/include/nodegui/QtWidgets/QWidget/qwidget_macro.h
++++ b/src/cpp/include/nodegui/QtWidgets/QWidget/qwidget_macro.h
+@@ -15,6 +15,7 @@
+ #include "QtGui/QWindow/qwindow_wrap.h"
+ #include "QtWidgets/QAction/qaction_wrap.h"
+ #include "QtWidgets/QLayout/qlayout_wrap.h"
++#include "core/Simulate/simulate.h"
+ #include "core/WrapperCache/wrappercache.h"
+ #include "core/YogaWidget/yogawidget_macro.h"
+ /*
+@@ -30,6 +31,10 @@
+   QOBJECT_WRAPPED_METHODS_DECLARATION_WITH_EVENT_SOURCE(this->instance.data()) \
+   YOGAWIDGET_WRAPPED_METHODS_DECLARATION                                       \
+                                                                                \
++  Napi::Value simulate(const Napi::CallbackInfo& info) {                       \
++    return simulateOnWidget(this->instance.data(), info);                      \
++  }                                                                            \
++                                                                               \
+   Napi::Value setParent(const Napi::CallbackInfo& info) {                      \
+     Napi::Env env = info.Env();                                                \
+     if (info[0].IsNull()) {                                                    \
+@@ -792,7 +797,8 @@
+                                                                                \
+   YOGAWIDGET_WRAPPED_METHODS_EXPORT_DEFINE(WidgetWrapName)                     \
+   QOBJECT_WRAPPED_METHODS_EXPORT_DEFINE(WidgetWrapName)                        \
+-  InstanceMethod("show", &WidgetWrapName::show),                               \
++  InstanceMethod("simulate", &WidgetWrapName::simulate),                       \
++      InstanceMethod("show", &WidgetWrapName::show),                           \
+       InstanceMethod("resize", &WidgetWrapName::resize),                       \
+       InstanceMethod("close", &WidgetWrapName::close),                         \
+       InstanceMethod("mapFrom", &WidgetWrapName::mapFrom),                     \
+diff --git a/src/cpp/include/nodegui/core/Simulate/simulate.h b/src/cpp/include/nodegui/core/Simulate/simulate.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f869c3d51536e89abb042052933063ea35e6c48
+--- /dev/null
++++ b/src/cpp/include/nodegui/core/Simulate/simulate.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++#include <napi.h>
++
++#include <QWidget>
++
++#include "Extras/Export/export.h"
++
++/*
++  Synthesizes user input on a widget, for tests: mouse and keyboard through
++  QTest (so key presses reach Qt's shortcut handling), and wheel, drag-and-drop,
++  context menu, enter and leave events as Qt would send them.
++
++  info[0] is the kind, info[1] an options object:
++    mousePress | mouseRelease | mouseClick | mouseDoubleClick | mouseMove:
++      { x?, y?, button?: "left" | "right" | "middle", modifiers?: number }
++    keyPress | keyRelease | keyClick: { key: number, modifiers?: number }
++    keyClicks: { text: string, modifiers?: number }
++    keySequence: { keys: string }
++    wheel: { x?, y?, deltaX?: number, deltaY?: number, modifiers?: number }
++      (deltas in notches; one notch is 120 eighths of a degree)
++    drop: { x?, y?, paths?: string[], text?: string }
++      (delivered as a real drag is: to the deepest widget under the point
++      that accepts drops, or an ancestor that does)
++    contextMenu: { x?, y? }
++    enter: { x?, y? }
++    leave: {}
++  x and y are relative to the widget and default to its center. Returns
++  whether the event was accepted (for drop: whether the widget took it).
++*/
++DLL_EXPORT Napi::Value simulateOnWidget(QWidget* widget,
++                                        const Napi::CallbackInfo& info);
+diff --git a/src/cpp/lib/QtWidgets/QAction/qaction_wrap.cpp b/src/cpp/lib/QtWidgets/QAction/qaction_wrap.cpp
+index 7f6e2f462daa2ee2731987bc4aa55ac810fdce97..2279c51bb79adf381441c7e784d043b1382f1849 100644
+--- a/src/cpp/lib/QtWidgets/QAction/qaction_wrap.cpp
++++ b/src/cpp/lib/QtWidgets/QAction/qaction_wrap.cpp
+@@ -17,6 +17,7 @@ Napi::Object QActionWrap::init(Napi::Env env, Napi::Object exports) {
+   Napi::Function func = DefineClass(
+       env, CLASSNAME,
+       {InstanceMethod("setText", &QActionWrap::setText),
++       InstanceMethod("trigger", &QActionWrap::trigger),
+        InstanceMethod("setEnabled", &QActionWrap::setEnabled),
+        InstanceMethod("setIcon", &QActionWrap::setIcon),
+        InstanceMethod("setMenu", &QActionWrap::setMenu),
+@@ -204,3 +205,9 @@ Napi::Value QActionWrap::data(const Napi::CallbackInfo& info) {
+ 
+   return instance;
+ }
++
++Napi::Value QActionWrap::trigger(const Napi::CallbackInfo& info) {
++  Napi::Env env = info.Env();
++  this->instance->trigger();
++  return env.Null();
++}
+diff --git a/src/cpp/lib/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.cpp b/src/cpp/lib/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.cpp
+index bd6cd6c5d5f2edcb25e74583e9a869dca94e68ec..17617a242d5d248aec8d4914b785a71be36fb179 100644
+--- a/src/cpp/lib/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.cpp
++++ b/src/cpp/lib/QtWidgets/QPlainTextEdit/qplaintextedit_wrap.cpp
+@@ -1,6 +1,9 @@
+ 
+ #include "QtWidgets/QPlainTextEdit/qplaintextedit_wrap.h"
+ 
++#include <QTextCursor>
++#include <QTextDocument>
++
+ #include <QWidget>
+ 
+ #include "Extras/Utils/nutils.h"
+@@ -24,6 +27,9 @@ Napi::Object QPlainTextEditWrap::init(Napi::Env env, Napi::Object exports) {
+        InstanceMethod("setLineWrapMode", &QPlainTextEditWrap::setLineWrapMode),
+        InstanceMethod("lineWrapMode", &QPlainTextEditWrap::lineWrapMode),
+        InstanceMethod("insertPlainText", &QPlainTextEditWrap::insertPlainText),
++       InstanceMethod("cursorPosition", &QPlainTextEditWrap::cursorPosition),
++       InstanceMethod("setCursorPosition",
++                      &QPlainTextEditWrap::setCursorPosition),
+        QABSTRACTSCROLLAREA_WRAPPED_METHODS_EXPORT_DEFINE(QPlainTextEditWrap)});
+   constructor = Napi::Persistent(func);
+   exports.Set(CLASSNAME, func);
+@@ -138,3 +144,19 @@ Napi::Value QPlainTextEditWrap::insertPlainText(
+   this->instance->insertPlainText(plainText.Utf8Value().c_str());
+   return env.Null();
+ }
++
++Napi::Value QPlainTextEditWrap::cursorPosition(const Napi::CallbackInfo &info) {
++  Napi::Env env = info.Env();
++  return Napi::Number::New(env, this->instance->textCursor().position());
++}
++
++Napi::Value QPlainTextEditWrap::setCursorPosition(
++    const Napi::CallbackInfo &info) {
++  Napi::Env env = info.Env();
++  int position = info[0].As<Napi::Number>().Int32Value();
++  QTextCursor cursor = this->instance->textCursor();
++  int length = this->instance->document()->characterCount() - 1;
++  cursor.setPosition(qBound(0, position, qMax(0, length)));
++  this->instance->setTextCursor(cursor);
++  return env.Null();
++}
+diff --git a/src/cpp/lib/core/Simulate/simulate.cpp b/src/cpp/lib/core/Simulate/simulate.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6943b7fcf80123bedc6fd98d7a790f6a18370948
+--- /dev/null
++++ b/src/cpp/lib/core/Simulate/simulate.cpp
+@@ -0,0 +1,156 @@
++#include "core/Simulate/simulate.h"
++
++#include <QApplication>
++#include <QContextMenuEvent>
++#include <QDragEnterEvent>
++#include <QDropEvent>
++#include <QEnterEvent>
++#include <QKeySequence>
++#include <QMimeData>
++#include <QUrl>
++#include <QWheelEvent>
++#include <QtTest/QTest>
++
++namespace {
++
++QPoint pointOf(QWidget* widget, const Napi::Object& options) {
++  QPoint center = widget->rect().center();
++  int x = options.Has("x") ? options.Get("x").As<Napi::Number>().Int32Value()
++                           : center.x();
++  int y = options.Has("y") ? options.Get("y").As<Napi::Number>().Int32Value()
++                           : center.y();
++  return QPoint(x, y);
++}
++
++Qt::KeyboardModifiers modifiersOf(const Napi::Object& options) {
++  if (!options.Has("modifiers")) return Qt::NoModifier;
++  return Qt::KeyboardModifiers(
++      options.Get("modifiers").As<Napi::Number>().Int32Value());
++}
++
++Qt::MouseButton buttonOf(const Napi::Object& options) {
++  if (!options.Has("button")) return Qt::LeftButton;
++  std::string button = options.Get("button").As<Napi::String>().Utf8Value();
++  if (button == "right") return Qt::RightButton;
++  if (button == "middle") return Qt::MiddleButton;
++  return Qt::LeftButton;
++}
++
++}  // namespace
++
++Napi::Value simulateOnWidget(QWidget* widget, const Napi::CallbackInfo& info) {
++  Napi::Env env = info.Env();
++  if (widget == nullptr) {
++    Napi::Error::New(env, "simulate: the widget is gone")
++        .ThrowAsJavaScriptException();
++    return env.Null();
++  }
++  std::string kind = info[0].As<Napi::String>().Utf8Value();
++  Napi::Object options = info.Length() > 1 && info[1].IsObject()
++                             ? info[1].As<Napi::Object>()
++                             : Napi::Object::New(env);
++  QPoint pos = pointOf(widget, options);
++  Qt::KeyboardModifiers modifiers = modifiersOf(options);
++
++  if (kind == "mousePress") {
++    QTest::mousePress(widget, buttonOf(options), modifiers, pos);
++  } else if (kind == "mouseRelease") {
++    QTest::mouseRelease(widget, buttonOf(options), modifiers, pos);
++  } else if (kind == "mouseClick") {
++    QTest::mouseClick(widget, buttonOf(options), modifiers, pos);
++  } else if (kind == "mouseDoubleClick") {
++    QTest::mouseDClick(widget, buttonOf(options), modifiers, pos);
++  } else if (kind == "mouseMove") {
++    QTest::mouseMove(widget, pos);
++  } else if (kind == "keyPress" || kind == "keyRelease" ||
++             kind == "keyClick") {
++    Qt::Key key =
++        Qt::Key(options.Get("key").As<Napi::Number>().Int32Value());
++    if (kind == "keyPress") {
++      QTest::keyPress(widget, key, modifiers);
++    } else if (kind == "keyRelease") {
++      QTest::keyRelease(widget, key, modifiers);
++    } else {
++      QTest::keyClick(widget, key, modifiers);
++    }
++  } else if (kind == "keyClicks") {
++    QString text = QString::fromStdString(
++        options.Get("text").As<Napi::String>().Utf8Value());
++    QTest::keyClicks(widget, text, modifiers);
++  } else if (kind == "keySequence") {
++    QKeySequence keys(QString::fromStdString(
++        options.Get("keys").As<Napi::String>().Utf8Value()));
++    QTest::keySequence(widget, keys);
++  } else if (kind == "wheel") {
++    double dx = options.Has("deltaX")
++                    ? options.Get("deltaX").As<Napi::Number>().DoubleValue()
++                    : 0;
++    double dy = options.Has("deltaY")
++                    ? options.Get("deltaY").As<Napi::Number>().DoubleValue()
++                    : 0;
++    QPoint angle(int(dx * 120), int(dy * 120));
++    QWheelEvent event(QPointF(pos), QPointF(widget->mapToGlobal(pos)),
++                      QPoint(), angle, Qt::NoButton, modifiers,
++                      Qt::NoScrollPhase, false);
++    QApplication::sendEvent(widget, &event);
++    return Napi::Boolean::New(env, event.isAccepted());
++  } else if (kind == "drop") {
++    // As the window delivers a drag: to the deepest widget under the point,
++    // or its nearest ancestor that accepts drops.
++    QWidget* target = widget->childAt(pos);
++    if (target == nullptr) target = widget;
++    QPoint at = target->mapFrom(widget, pos);
++    while (target != nullptr && !(target->acceptDrops() && target->isEnabled())) {
++      at = target->mapToParent(at);
++      target = target->isWindow() ? nullptr : target->parentWidget();
++    }
++    if (target == nullptr) return Napi::Boolean::New(env, false);
++    QMimeData mime;
++    if (options.Has("paths")) {
++      Napi::Array paths = options.Get("paths").As<Napi::Array>();
++      QList<QUrl> urls;
++      for (uint32_t i = 0; i < paths.Length(); i++) {
++        urls.append(QUrl::fromLocalFile(QString::fromStdString(
++            paths.Get(i).As<Napi::String>().Utf8Value())));
++      }
++      mime.setUrls(urls);
++    }
++    if (options.Has("text")) {
++      mime.setText(QString::fromStdString(
++          options.Get("text").As<Napi::String>().Utf8Value()));
++    }
++    QDragEnterEvent enter(at, Qt::CopyAction, &mime, Qt::LeftButton,
++                          modifiers);
++    QApplication::sendEvent(target, &enter);
++    if (!enter.isAccepted()) return Napi::Boolean::New(env, false);
++    QDragMoveEvent move(at, Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
++    QApplication::sendEvent(target, &move);
++    QDropEvent drop(QPointF(at), Qt::CopyAction, &mime, Qt::LeftButton,
++                    modifiers);
++    QApplication::sendEvent(target, &drop);
++    return Napi::Boolean::New(env, drop.isAccepted());
++  } else if (kind == "contextMenu") {
++    // As the window delivers a right-click's context menu: to the deepest
++    // widget under the point (a scroll area's viewport), and on up while
++    // ignored.
++    QWidget* target = widget->childAt(pos);
++    if (target == nullptr) target = widget;
++    QPoint at = target->mapFrom(widget, pos);
++    QContextMenuEvent event(QContextMenuEvent::Mouse, at,
++                            target->mapToGlobal(at), modifiers);
++    QApplication::sendEvent(target, &event);
++    return Napi::Boolean::New(env, event.isAccepted());
++  } else if (kind == "enter") {
++    QEnterEvent event(QPointF(pos), QPointF(pos),
++                      QPointF(widget->mapToGlobal(pos)));
++    QApplication::sendEvent(widget, &event);
++  } else if (kind == "leave") {
++    QEvent event(QEvent::Leave);
++    QApplication::sendEvent(widget, &event);
++  } else {
++    Napi::Error::New(env, "simulate: unknown kind " + kind)
++        .ThrowAsJavaScriptException();
++    return env.Null();
++  }
++  return Napi::Boolean::New(env, true);
++}

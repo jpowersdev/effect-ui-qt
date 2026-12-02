@@ -1,0 +1,131 @@
+/**
+ * Hot reload for Qt apps in development: edit a component's module and the
+ * running window takes the new code without losing its state.
+ *
+ * **Details**
+ *
+ * The Qt host sets `hot: true`, so in development `Renderer.mount` registers
+ * its root with Effect UI's swap hook (`globalThis[Symbol.for("@effect/ui/hot/swap")]`).
+ * In the browser Vite calls that hook; under qode, this module does: it
+ * watches files, re-imports a changed module under a fresh URL, and hands the
+ * hook the module's first and new exports. The hook swaps components in
+ * place, keeping each instance's Model, or declines when a change can't keep
+ * them (a Model or props Schema the state no longer fits, children it would
+ * lose). A declined change, or a change to a module that exports no
+ * components, needs a restart, which `onRestartNeeded` hears.
+ *
+ * Only the changed module is re-imported: a module that imports it keeps the
+ * first exports, which the swap updates in place for components.
+ *
+ * @stability experimental
+ * @since 0.0.0
+ */
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
+import { watch as watchFiles } from "node:fs"
+import { stat } from "node:fs/promises"
+import { join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+
+const swapKey = Symbol.for("@effect/ui/hot/swap")
+
+type Exports = Readonly<Record<string, unknown>>
+type Swap = (first: Exports, next: Exports, names: ReadonlyArray<string>) => boolean
+
+/** What a reload did. */
+export type Outcome =
+  /** The window took the new code. */
+  | "swapped"
+  /** The change can't keep state, or the module exports no components. */
+  | "restart"
+  /** No hot root is mounted, as in production. */
+  | "inactive"
+  /** The new code failed to load, such as with a syntax error. */
+  | "failed"
+
+export interface Options {
+  /** File extensions to reload. Defaults to `.ts`, `.mts`, `.js` and `.mjs`. */
+  readonly extensions?: ReadonlyArray<string> | undefined
+  /** Hears each reload. Defaults to logging one line. */
+  readonly onReload?: ((file: string, outcome: Outcome, error?: unknown) => void) | undefined
+}
+
+const defaultExtensions = [".ts", ".mts", ".js", ".mjs"]
+
+const log = (file: string, outcome: Outcome, error?: unknown): void => {
+  const message = {
+    swapped: "swapped",
+    restart: "needs a restart to apply",
+    inactive: "changed, but no hot root is mounted",
+    failed: "failed to load"
+  }[outcome]
+  // oxlint-disable-next-line no-console
+  console.error(`[effect-ui-qt] hot: ${file} ${message}`, ...(error === undefined ? [] : [error]))
+}
+
+let generation = 0
+
+/**
+ * Re-imports `file` and offers its exports to the swap hook. Useful on its
+ * own from a custom watcher; {@link watch} calls it on each change.
+ */
+export const reload = async (file: string | URL): Promise<Outcome> => {
+  const url = typeof file === "string" ? pathToFileURL(file).href : file.href
+  const swap = (globalThis as unknown as Record<symbol, Swap | undefined>)[swapKey]
+  if (swap === undefined) return "inactive"
+  // The first import is cached, so this is the module the app runs.
+  const first: Exports = await import(url)
+  const next: Exports = await import(`${url}?hot=${++generation}`)
+  const names = [...new Set([...Object.keys(first), ...Object.keys(next)])]
+  return swap(first, next, names) ? "swapped" : "restart"
+}
+
+/**
+ * Watches files or directories (recursively) for the life of the Scope and
+ * hot-reloads each module that changes.
+ */
+export const watch = (
+  paths: ReadonlyArray<string | URL>,
+  options?: Options | undefined
+): Effect.Effect<void, never, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.promise(async () => {
+      const extensions = options?.extensions ?? defaultExtensions
+      const report = options?.onReload ?? log
+      const pending = new Map<string, ReturnType<typeof setTimeout>>()
+      const onChange = (file: string) => {
+        if (!extensions.some((ext) => file.endsWith(ext))) return
+        // Editors write a file in several steps: settle first.
+        clearTimeout(pending.get(file))
+        pending.set(
+          file,
+          setTimeout(() => {
+            pending.delete(file)
+            reload(file).then(
+              (outcome) => report(file, outcome),
+              (error) => report(file, "failed", error)
+            )
+          }, 50)
+        )
+      }
+      const watchers = await Promise.all(paths.map(async (path) => {
+        const target = typeof path === "string" ? path : fileURLToPath(path)
+        const directory = (await stat(target)).isDirectory()
+        return watchFiles(target, { recursive: directory }, (_event, name) => {
+          if (directory && name === null) return
+          onChange(directory ? join(target, name!) : target)
+        })
+      }))
+      return { watchers, pending }
+    }),
+    ({ pending, watchers }) =>
+      Effect.sync(() => {
+        for (const watcher of watchers) watcher.close()
+        for (const timer of pending.values()) clearTimeout(timer)
+      })
+  )
+
+/** {@link watch} as a Layer: provide it beside `QtHost.run` in development. */
+export const layer = (paths: ReadonlyArray<string | URL>, options?: Options | undefined): Layer.Layer<never> =>
+  Layer.effectDiscard(watch(paths, options))

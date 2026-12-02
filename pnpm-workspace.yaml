@@ -1,0 +1,8 @@
+# NodeGui's install scripts download a generic Qt build and qode. The flake's dev
+# shell supplies both instead: `pnpm build:addon` compiles NodeGui's addon against
+# nixpkgs' Qt, and qode comes from the flake.
+allowBuilds:
+  "@nodegui/nodegui": false
+  "@nodegui/qode": false
+patchedDependencies:
+  '@nodegui/nodegui': patches/@nodegui__nodegui.patch

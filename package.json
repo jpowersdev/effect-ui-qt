@@ -1,0 +1,37 @@
+{
+  "name": "@jpowersdev/effect-ui-qt",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Qt 6 (NodeGui) widget vocabulary and host for @effect/ui",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build:addon": "node scripts/build-addon.mjs",
+    "check": "tsc --noEmit",
+    "example": "$QODE examples/counter/main.ts",
+    "test": "$QODE scripts/vitest.mjs",
+    "showcase": "$QODE examples/showcase/main.ts",
+    "notes": "$QODE examples/notes/main.ts",
+    "gallery": "$QODE examples/gallery/main.ts",
+    "tasks": "$QODE examples/tasks/qt/main.ts"
+  },
+  "peerDependencies": {
+    "@effect/ui": "*",
+    "@nodegui/nodegui": "^0.74.2",
+    "effect": "^4.1.7"
+  },
+  "devDependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@main",
+    "@effect/vitest": "4.1.7",
+    "@nodegui/nodegui": "0.74.2",
+    "@types/node": "^24.10.0",
+    "effect": "4.1.7",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,1122 @@
+/**
+ * The Qt host for `@effect/ui`: mounts a component tree into a NodeGui
+ * `QMainWindow`, maps elements onto Qt widgets laid out by NodeGui's
+ * FlexLayout, keeps controlled widgets in step with the Model, bridges window
+ * events to `QtSubscription`, and owns the window's lifecycle.
+ *
+ * What each tag is lives in `internal/kinds.ts`; this module places nodes,
+ * applies styles and props, and routes events.
+ *
+ * @stability experimental
+ * @since 0.0.0
+ */
+import type * as Component from "@effect/ui/Component"
+import * as Renderer from "@effect/ui/Renderer"
+import type * as View from "@effect/ui/View"
+import {
+  FlexLayout,
+  QAction,
+  QApplication,
+  QClipboardMode,
+  QGroupBox,
+  QIcon,
+  QKeyEvent,
+  QKeySequence,
+  QLineEdit,
+  QMainWindow,
+  QMenu,
+  QMenuBar,
+  QPlainTextEdit,
+  QPoint,
+  QScrollArea,
+  QShortcut,
+  QSystemTrayIcon,
+  QTabWidget,
+  QWidget,
+  ShortcutContext,
+  WidgetEventTypes
+} from "@nodegui/nodegui"
+import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import type * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Scope from "effect/Scope"
+import * as Dialogs from "./internal/dialogs.ts"
+import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
+import * as Pointer from "./internal/pointer.ts"
+import * as Style from "./internal/style.ts"
+import * as Windows from "./internal/windows.ts"
+import * as Qt from "./Qt.ts"
+import * as QtKeyboard from "./QtKeyboard.ts"
+import * as QtSubscription from "./QtSubscription.ts"
+
+// ---------------------------------------------------------------------------
+// Node model
+// ---------------------------------------------------------------------------
+
+/**
+ * A text node. Qt has no free-standing text: its string is folded into its
+ * parent's label (`text`, `button`, `checkbox`, `radio`, `action`). Inside a
+ * container it isn't shown, as the vocabulary rejects raw text there; the
+ * renderer still places empty text nodes as anchors, which only need to keep
+ * their position.
+ */
+class TextSlot {
+  text: string
+  constructor(text: string) {
+    this.text = text
+  }
+}
+
+/** Holds a kept child's nodes while it's out of the window (`h.keepAlive`). */
+class Container {}
+
+/** A Qt object the host made: a widget, an action or a tray icon. */
+type Obj = QWidget | QAction | QSystemTrayIcon
+
+type HostNode = Obj | TextSlot | Container
+
+type Parent = Obj | Container
+
+const isObj = (node: unknown): node is Obj =>
+  node instanceof QWidget || node instanceof QAction || node instanceof QSystemTrayIcon
+
+const isEditable = (node: QWidget | undefined): boolean =>
+  node instanceof QLineEdit || node instanceof QPlainTextEdit
+
+const setterOf = (name: string): string => `set${name[0]!.toUpperCase()}${name.slice(1)}`
+
+/** The props that carry a kind's controlled value. */
+const valueProps: ReadonlySet<string> = new Set(["value", "checked", "selectedIndex", "selectedRow", "selectedId"])
+
+// Keys that lay out a scrollView's children apply to its content widget.
+const contentKeys: ReadonlySet<string> = new Set([
+  "flexDirection",
+  "flexWrap",
+  "justifyContent",
+  "alignItems",
+  "alignContent",
+  "padding",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "paddingHorizontal",
+  "paddingVertical"
+])
+
+// Qt::CustomContextMenu.
+const CustomContextMenu = 3
+
+interface Styled {
+  style: Qt.Style | undefined
+  visible: boolean
+  yogaKeys: ReadonlySet<string> | undefined
+  /** Whether the widget has an inline stylesheet to clear. */
+  styled: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Renderer.Host
+// ---------------------------------------------------------------------------
+
+/** Options for {@link makeHost}. */
+export interface MakeHostOptions {
+  /** Receives `Head.title`. */
+  readonly onTitle?: ((title: string) => void) | undefined
+  /** The window the tree mounts into, which takes a `menuBar` outside any `window` element. */
+  readonly window?: QMainWindow | undefined
+  /** Hears each node the host creates, with its tag, such as for a test to find actions and windows. */
+  readonly onCreate?: ((node: object, tag: string) => void) | undefined
+  /** Hears each node the host frees, and each node of its subtree, before Qt deletes them. */
+  readonly onFree?: ((node: object) => void) | undefined
+}
+
+/**
+ * Builds a `Renderer.Host` over NodeGui widgets. `QT_HOST_TRACE=1` logs the
+ * structural calls the renderer makes.
+ */
+export const makeHost = (options?: MakeHostOptions | undefined): Renderer.Host<HostNode> => {
+  const host = makeUntracedHost(options)
+  return process.env.QT_HOST_TRACE === undefined ? host : traced(host)
+}
+
+const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<HostNode> => {
+  // The renderer reads structure back (`parentOf`, `nextOf`), so the host
+  // keeps the tree itself: Qt only sees widgets, and NodeGui can't list a
+  // layout's children.
+  const parents = new WeakMap<HostNode, Parent>()
+  const children = new WeakMap<Parent, Array<HostNode>>()
+  const tags = new WeakMap<object, string>()
+  const styled = new WeakMap<QWidget, Styled>()
+  const lastProp = new WeakMap<object, Map<string, unknown>>()
+  // Where a container's children go, when not the widget itself.
+  const content = new WeakMap<object, QWidget>()
+  const scrollAreas = new Set<QScrollArea>()
+  const tabTitles = new WeakMap<object, string>()
+
+  // Controlled values: what the Model last asked for, per node.
+  const wanted = new WeakMap<object, unknown>()
+  const pendingRevert = new Set<Obj>()
+  const pendingFocus = new Map<QWidget, boolean>()
+  const removed = new Set<Obj>()
+  // Menus whose entries changed, rebuilt at commit.
+  const dirtyMenus = new Set<Obj>()
+  const menuEntries = new WeakMap<object, Array<QAction>>()
+  // Windows, menu bars and tray icons: shown or attached at commit.
+  const overlays = new Set<Obj>()
+  const shown = new WeakSet<object>()
+  const menuBars = new WeakMap<QMainWindow, QMenuBar>()
+  // Windows the host itself closes, so their close isn't offered for veto.
+  const closing = new WeakSet<QMainWindow>()
+  const contextMenuHosts = new WeakSet<QWidget>()
+  // Mount containers whose painting `unmounting` paused.
+  const frozen = new Set<QWidget>()
+  let suppressed = 0
+  let focused: QWidget | undefined
+  let lastTitle: string | undefined
+
+  const thaw = (container: QWidget): void => {
+    if (!frozen.delete(container)) return
+    container.setUpdatesEnabled(true)
+  }
+
+  const kindOf = (node: unknown): Kind | undefined => {
+    const tag = typeof node === "object" && node !== null ? tags.get(node) : undefined
+    return tag === undefined ? undefined : kinds[tag]
+  }
+
+  /** How `parent` holds children. A mount's root is a flex container. */
+  const holdsOf = (parent: Parent) =>
+    tags.has(parent) ? kindOf(parent)?.holds : parent instanceof QWidget ? "flex" : undefined
+
+  const childrenOf = (parent: Parent): Array<HostNode> => {
+    let list = children.get(parent)
+    if (list === undefined) {
+      list = []
+      children.set(parent, list)
+    }
+    return list
+  }
+
+  const syncText = (node: Obj): void => {
+    const setText = kindOf(node)?.setText
+    if (setText === undefined) return
+    let text = ""
+    for (const child of childrenOf(node)) {
+      if (child instanceof TextSlot) text += child.text
+    }
+    setText(node, text)
+  }
+
+  const contentOf = (node: QWidget): QWidget => content.get(node) ?? node
+
+  const layoutOf = (node: QWidget): FlexLayout | undefined => {
+    const layout = contentOf(node).layout()
+    return layout instanceof FlexLayout ? layout : undefined
+  }
+
+  /** Whether `node` is in a mounted tree: its topmost ancestor is a mount's root. */
+  const isAttached = (node: HostNode): boolean => {
+    let at: HostNode = node
+    for (let up = parents.get(at); up !== undefined; up = parents.get(at)) at = up
+    return at !== node && at instanceof QWidget && !tags.has(at)
+  }
+
+  /** The window a node shows in: its nearest `window` element, else the mount's. */
+  const windowOf = (node: HostNode): QMainWindow | undefined => {
+    for (let at = parents.get(node); at !== undefined; at = parents.get(at)) {
+      if (at instanceof QMainWindow) return at
+    }
+    return options?.window
+  }
+
+  // -- context for kinds ----------------------------------------------------
+
+  const suppress = <A>(f: () => A): A => {
+    suppressed++
+    try {
+      return f()
+    } finally {
+      suppressed--
+    }
+  }
+
+  /** Writes a controlled value without firing the widget's own events. */
+  const write = (node: Obj, value: unknown): void => {
+    const kind = kindOf(node)?.value
+    if (kind === undefined || kind.read(node) === value) return
+    suppress(() => kind.write(node, value))
+  }
+
+  const revert = (node: Obj): void => {
+    if (wanted.has(node)) write(node, wanted.get(node))
+  }
+
+  // An edit the Model didn't follow is put back once its event has run.
+  let revertScheduled = false
+  const flushReverts = (): void => {
+    revertScheduled = false
+    for (const node of pendingRevert) revert(node)
+    pendingRevert.clear()
+  }
+  const edited = (node: Obj): void => {
+    if (!wanted.has(node)) return
+    pendingRevert.add(node)
+    if (!revertScheduled) {
+      revertScheduled = true
+      queueMicrotask(flushReverts)
+    }
+  }
+
+  // -- events ---------------------------------------------------------------
+  //
+  // Each node's signals are wired once, when it's created, and pointer events
+  // when it first has a handler for one. An event reads the handlers along
+  // the path from its node up: the ones `setEvents` gave.
+  // `Renderer.HostEvents.connect` would serve the same lookup without storing
+  // them, but the runtime doesn't call it yet.
+
+  const events = new WeakMap<HostNode, Renderer.Events>()
+  // Whether any element has a keydown handler, so key presses are skipped
+  // until one does.
+  let keyListening = false
+
+  const along = (node: HostNode): ReadonlyArray<Renderer.Events | undefined> => {
+    const found: Array<Renderer.Events | undefined> = []
+    for (let at: HostNode | undefined = node; at !== undefined; at = parents.get(at)) found.push(events.get(at))
+    return found
+  }
+
+  /**
+   * Dispatches `name` from `node`. A bubbling event goes to the innermost
+   * element from `node` up with a handler for it; any other only to `node`.
+   * True when a handler produced a message.
+   */
+  const fire = (
+    node: HostNode,
+    name: string,
+    payload: unknown,
+    bubbles = false,
+    prevent?: (() => void) | undefined
+  ): boolean => {
+    const found = bubbles ? along(node) : [events.get(node)]
+    for (const entry of found) {
+      const handler = entry?.handlers[name]
+      if (entry === undefined || handler === undefined) continue
+      if (entry.options[name]?.preventDefault === "always") prevent?.()
+      return entry.dispatch(name, handler, payload, (options) => {
+        if (options.preventDefault === true) prevent?.()
+      })
+    }
+    return false
+  }
+
+  const ctx: Ctx = {
+    fire,
+    edited,
+    suppress,
+    suppressing: () => suppressed > 0,
+    revert,
+    setContent: (node, widget) => content.set(node, widget)
+  }
+
+  // Focus and keys, on the widgets that can take focus.
+  const wireFocus = (node: QWidget): void => {
+    node.addEventListener(WidgetEventTypes.FocusIn, () => {
+      focused = node
+      fire(node, "focus", {})
+    })
+    node.addEventListener(WidgetEventTypes.FocusOut, () => {
+      if (focused === node) focused = undefined
+      fire(node, "blur", {})
+    })
+    node.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
+      // Qt passes a key the focused widget ignores up to its parents, which
+      // may be focusable too: handle it once, where it started.
+      if (!keyListening || focused !== node) return
+      const key = new QKeyEvent(native)
+      const payload = QtKeyboard.payload(key.key(), key.modifiers(), key.text(), key.isAutoRepeat(), isEditable(node))
+      fire(node, "keydown", payload, true, () => {
+        key.accept()
+        node.setEventProcessed(true)
+      })
+    })
+  }
+
+  // A `window` element: its close button asks the app, if it listens.
+  const wireWindow = (window: QMainWindow): void => {
+    window.addEventListener(WidgetEventTypes.WindowActivate, () => Windows.raise(window))
+    window.addEventListener(WidgetEventTypes.Close, (native: any) => {
+      if (closing.has(window) || events.get(window)?.handlers.close === undefined) return
+      new QKeyEvent(native).ignore()
+      window.setEventProcessed(true)
+      fire(window, "close", {})
+    })
+  }
+
+  // A `contextMenu` child opens on its parent's right-click.
+  const hostContextMenu = (widget: QWidget): void => {
+    if (contextMenuHosts.has(widget)) return
+    contextMenuHosts.add(widget)
+    widget.setContextMenuPolicy(CustomContextMenu)
+    widget.addEventListener("customContextMenuRequested", (pos: { x: number; y: number }) => {
+      const menu = childrenOf(widget).find((child) => tags.get(child as object) === "contextMenu")
+      if (menu instanceof QMenu) menu.popup(widget.mapToGlobal(new QPoint(pos.x, pos.y)))
+    })
+  }
+
+  // -- styles ---------------------------------------------------------------
+
+  const styledOf = (node: QWidget): Styled => {
+    let state = styled.get(node)
+    if (state === undefined) {
+      state = { style: undefined, visible: true, yogaKeys: undefined, styled: false }
+      styled.set(node, state)
+    }
+    return state
+  }
+
+  const applyYoga = (node: QWidget, yoga: ReadonlyArray<readonly [string, string]>): void => {
+    for (const [property, value] of yoga) node.setProperty(property, value)
+  }
+
+  // A group box draws its title and frame inside its own rect, where its flex
+  // layout would put children: pad them in by the box's insets, on top of the
+  // padding the app asked for.
+  const insetGroup = (node: QGroupBox, style: Qt.Style | undefined): Qt.Style => {
+    node.ensurePolished()
+    const inner = node.contentsRect()
+    const outer = node.rect()
+    const { padding, paddingBottom, paddingHorizontal, paddingLeft, paddingRight, paddingTop, paddingVertical, ...rest } =
+      style ?? {}
+    const all = padding ?? 0
+    const h = paddingHorizontal ?? all
+    const v = paddingVertical ?? all
+    return {
+      ...rest,
+      paddingLeft: inner.left() + (paddingLeft ?? h),
+      paddingTop: inner.top() + (paddingTop ?? v),
+      paddingRight: outer.width() - inner.left() - inner.width() + (paddingRight ?? h),
+      paddingBottom: outer.height() - inner.top() - inner.height() + (paddingBottom ?? v)
+    }
+  }
+
+  const applyStyle = (node: QWidget): void => {
+    const state = styledOf(node)
+    const leaf = holdsOf(node) !== "flex"
+    let own = node instanceof QGroupBox ? insetGroup(node, state.style) : state.style
+    const inner = content.get(node)
+    if (inner !== undefined) {
+      // A scrollView's children are laid out by its content widget; a
+      // window's style is all its content's.
+      const toContent: Record<string, unknown> = {}
+      const toNode: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(own ?? {})) {
+        ;(node instanceof QMainWindow || contentKeys.has(key) ? toContent : toNode)[key] = value
+      }
+      own = toNode as Qt.Style
+      const innerState = styledOf(inner)
+      const compiled = Style.compile(toContent as Qt.Style, innerState.yogaKeys, false)
+      innerState.yogaKeys = compiled.yogaKeys
+      applyYoga(inner, compiled.yoga)
+      if (compiled.css !== "" || innerState.styled) {
+        innerState.styled = compiled.css !== ""
+        inner.setInlineStyle(compiled.css)
+      }
+      layoutOf(node)?.invalidate()
+      if (node instanceof QMainWindow) return
+    }
+    const compiled = Style.compile(own, state.yogaKeys, leaf)
+    state.yogaKeys = compiled.yogaKeys
+    applyYoga(node, compiled.yoga)
+    // A hidden widget takes no space in the flex layout.
+    node.setProperty("yDisplay", state.visible ? "flex" : "none")
+    if (compiled.css !== "" || state.styled) {
+      state.styled = compiled.css !== ""
+      node.setInlineStyle(compiled.css)
+    }
+    if (leaf) node.setContentsMargins(...compiled.margins)
+    // Yoga changes don't reach Qt's layout on their own.
+    if (!leaf) layoutOf(node)?.invalidate()
+    const parent = parents.get(node)
+    if (parent instanceof QWidget) layoutOf(parent)?.invalidate()
+    node.updateGeometry()
+  }
+
+  // -- structure ------------------------------------------------------------
+
+  const nextWidget = (list: ReadonlyArray<HostNode>, from: number): QWidget | undefined => {
+    for (let i = from; i < list.length; i++) {
+      const node = list[i]
+      if (node instanceof QWidget && !kindOf(node)?.overlay) return node
+    }
+    return undefined
+  }
+
+  /** A `tab`'s index among its `tabs`' pages. */
+  const pageIndex = (tabs: QTabWidget, page: QWidget): number => tabs.indexOf(page)
+
+  const detach = (node: HostNode): void => {
+    const parent = parents.get(node)
+    if (parent === undefined) return
+    const list = childrenOf(parent)
+    const index = list.indexOf(node)
+    if (index >= 0) list.splice(index, 1)
+    parents.delete(node)
+    if (parent instanceof Container) return
+    if (node instanceof TextSlot) {
+      syncText(parent)
+      return
+    }
+    if (!isObj(node)) return
+    if (kindOf(node)?.overlay) {
+      // Shown, hidden or attached again at commit.
+      return
+    }
+    switch (holdsOf(parent)) {
+      case "flex":
+        if (node instanceof QWidget && parent instanceof QWidget) {
+          layoutOf(parent)?.removeWidget(node)
+          // Removing from a layout leaves the widget a visible child of `parent`.
+          node.hide()
+          // Unparent too: on a move, FlexLayout::insertChildBefore calls
+          // QLayout::addWidget, whose addChildWidget takes a widget that's
+          // already a child of the layout's widget straight back out.
+          node.setParent(null as never)
+        }
+        return
+      case "tabs":
+        if (parent instanceof QTabWidget && node instanceof QWidget) {
+          // NodeGui's removeTab looks the page up after removing it.
+          suppress(() => (parent.native as unknown as { removeTab(index: number): void }).removeTab(pageIndex(parent, node)))
+          node.setFlexNodeSizeControlled(false)
+          node.hide()
+          node.setParent(null as never)
+          revert(parent)
+        }
+        return
+      case "menu":
+      case "tray":
+        dirtyMenus.add(parent)
+        return
+    }
+  }
+
+  const place = (parent: Obj, node: Obj, index: number, list: ReadonlyArray<HostNode>): void => {
+    const holds = holdsOf(parent)
+    const misplaced = () =>
+      new Error(`<${tags.get(parent) ?? "root"}> can't hold <${tags.get(node) ?? node.constructor.name}>`)
+    const entry = node instanceof QAction || node instanceof QMenu
+    switch (holds) {
+      case "flex": {
+        if (!(node instanceof QWidget) || !(parent instanceof QWidget) || entry) throw misplaced()
+        const layout = layoutOf(parent)!
+        const before = index < 0 ? undefined : nextWidget(list, index + 1)
+        if (before === undefined) layout.addWidget(node)
+        else layout.insertChildBefore(node, before)
+        if (styledOf(node).visible) node.show()
+        return
+      }
+      case "tabs": {
+        if (!(parent instanceof QTabWidget) || tags.get(node) !== "tab") throw misplaced()
+        let at = 0
+        for (const sibling of list) {
+          if (sibling === node) break
+          if (tags.get(sibling as object) === "tab") at++
+        }
+        // NodeGui's insertTab drops a label given alone, and skips what its
+        // addTab does: let the tab widget size the page's flex layout.
+        suppress(() => parent.insertTab(at, node as QWidget, new QIcon(), tabTitles.get(node) ?? ""))
+        ;(node as QWidget).setFlexNodeSizeControlled(true)
+        revert(parent)
+        return
+      }
+      case "menu":
+      case "tray":
+        if (!entry) throw misplaced()
+        dirtyMenus.add(parent)
+        return
+      default:
+        throw misplaced()
+    }
+  }
+
+  // A menu's entries, in the order its children are now.
+  const rebuildMenu = (menu: Obj): void => {
+    const list = childrenOf(menu)
+    if (menu instanceof QSystemTrayIcon) {
+      const first = list.find((child) => child instanceof QMenu)
+      if (first instanceof QMenu) menu.setContextMenu(first)
+      return
+    }
+    if (!(menu instanceof QMenu || menu instanceof QMenuBar)) return
+    for (const action of menuEntries.get(menu) ?? []) menu.removeAction(action)
+    const entries: Array<QAction> = []
+    for (const child of list) {
+      // A submenu goes in as its menu action (NodeGui has no
+      // QMenu::addMenu(QMenu*)), which opens it and shows its title.
+      const action = child instanceof QMenu ? child.menuAction() : child instanceof QAction ? child : undefined
+      if (action === undefined) continue
+      menu.addAction(action)
+      entries.push(action)
+    }
+    menuEntries.set(menu, entries)
+  }
+
+  // Shows or attaches windows, menu bars and tray icons by whether they're
+  // in the mounted tree.
+  const settleOverlay = (node: Obj): void => {
+    const attached = isAttached(node)
+    if (node instanceof QMenuBar) {
+      const window = attached ? windowOf(node) : undefined
+      if (window !== undefined && menuBars.get(window) !== node) {
+        menuBars.set(window, node)
+        window.setMenuBar(node)
+      }
+      return
+    }
+    if (shown.has(node) === attached) return
+    if (attached) shown.add(node)
+    else shown.delete(node)
+    if (node instanceof QMainWindow || node instanceof QSystemTrayIcon) {
+      if (attached) node.show()
+      else node.hide()
+    }
+    if (node instanceof QMainWindow) {
+      if (attached) Windows.raise(node)
+      else Windows.drop(node)
+    }
+  }
+
+  // A scroll view's content is as wide as its viewport (its rows stretch
+  // across) and as tall as its flex layout wants: QScrollArea sizes content
+  // from the layout's minimum, which FlexLayout leaves at 0, and FlexLayout
+  // lays the content out at its natural width unless told the viewport's.
+  const fitScroll = (area: QScrollArea): void => {
+    const inner = content.get(area)!
+    inner.setProperty("yWidth", String(area.viewport().width()))
+    inner.setMinimumSize(0, inner.sizeHint().height())
+    layoutOf(area)?.invalidate()
+  }
+
+  // Drops what the host holds on a subtree Qt is about to delete.
+  const forget = (node: HostNode): void => {
+    if (focused === node) focused = undefined
+    if (node instanceof QScrollArea) scrollAreas.delete(node)
+    if (isObj(node)) {
+      overlays.delete(node)
+      dirtyMenus.delete(node)
+      options?.onFree?.(node)
+    }
+    if (isObj(node) || node instanceof Container) {
+      for (const child of children.get(node) ?? []) forget(child)
+    }
+  }
+
+  const free = (node: Obj): void => {
+    forget(node)
+    if (node instanceof QMainWindow) {
+      Windows.drop(node)
+      closing.add(node)
+      node.close()
+    }
+    if (node instanceof QSystemTrayIcon) node.hide()
+    node.delete()
+  }
+
+  return {
+    createElement(tag, props) {
+      const kind = kinds[tag]
+      if (kind === undefined) throw new Error(`Unknown Qt tag: <${tag}>`)
+      const node = kind.create(props, ctx) as Obj
+      tags.set(node, tag)
+      kind.wire?.(node, ctx)
+      if (kind.focusable && node instanceof QWidget) wireFocus(node)
+      if (node instanceof QMainWindow) wireWindow(node)
+      if (node instanceof QScrollArea) {
+        scrollAreas.add(node)
+        // Content is fitted to the viewport's width: no sideways scrolling.
+        node.setHorizontalScrollBarPolicy(1)
+        // After the area's own handling, which resizes its viewport.
+        node.addEventListener(WidgetEventTypes.Resize, () => {
+          if (scrollAreas.has(node)) fitScroll(node)
+        }, { afterDefault: true })
+      }
+      if (node instanceof QGroupBox) applyStyle(node)
+      if (kind.overlay) overlays.add(node)
+      options?.onCreate?.(node, tag)
+      return node
+    },
+
+    createText(text) {
+      return new TextSlot(text)
+    },
+
+    setText(node, text) {
+      if (!(node instanceof TextSlot)) return
+      node.text = text
+      const parent = parents.get(node)
+      if (isObj(parent)) syncText(parent)
+    },
+
+    // Attributes become Qt dynamic properties, so stylesheets can select on
+    // them (`QPushButton[variant="primary"]`). `id` is the objectName (`#id`).
+    setAttr(node, name, value) {
+      if (!(node instanceof QWidget)) return
+      if (name === "id") {
+        node.setObjectName(value ?? "")
+        // NodeGui's inline styles select on the objectName, so rebuild them.
+        if (styled.has(node)) applyStyle(node)
+        return
+      }
+      node.setProperty(name, value ?? "")
+      // Stylesheets don't re-match on property changes without a repolish.
+      node.repolish()
+    },
+
+    setProp(node, name, value) {
+      if (!isObj(node)) return
+      // Fresh arrays and records each render: skip structurally equal ones.
+      if (typeof value === "object" && value !== null) {
+        let last = lastProp.get(node)
+        if (last === undefined) lastProp.set(node, last = new Map())
+        if (Equal.equals(last.get(name), value)) return
+        last.set(name, value)
+      }
+      const kind = kindOf(node)
+      if (valueProps.has(name) && kind?.value !== undefined) {
+        if (value === undefined) wanted.delete(node)
+        else {
+          const coerced = kind.value.coerce(value)
+          wanted.set(node, coerced)
+          write(node, coerced)
+        }
+        return
+      }
+      const own = kind?.props?.[name]
+      if (own !== undefined) {
+        own(node, value, ctx)
+        // A group's title changes its insets.
+        if (node instanceof QGroupBox && name === "title") applyStyle(node)
+        return
+      }
+      if (name === "title" && tags.get(node) === "tab") {
+        tabTitles.set(node, String(value ?? ""))
+        const parent = parents.get(node)
+        if (parent instanceof QTabWidget) parent.setTabText(pageIndex(parent, node as QWidget), String(value ?? ""))
+        return
+      }
+      if (node instanceof QWidget) {
+        switch (name) {
+          case "style":
+            styledOf(node).style = value as Qt.Style | undefined
+            applyStyle(node)
+            return
+          case "visible":
+            styledOf(node).visible = value !== false
+            applyStyle(node)
+            if (!kind?.overlay) node.setVisible(value !== false && parents.get(node) instanceof QWidget)
+            return
+          case "focused":
+            pendingFocus.set(node, Boolean(value))
+            return
+        }
+      }
+      // Anything else maps onto the node's Qt setter: `enabled` ->
+      // `setEnabled`, `placeholderText` -> `setPlaceholderText`.
+      const setter = (node as unknown as Record<string, unknown>)[setterOf(name)]
+      if (typeof setter !== "function") {
+        throw new Error(`Qt ${node.constructor.name} has no ${setterOf(name)} for prop "${name}"`)
+      }
+      if (value !== undefined) setter.call(node, value)
+    },
+
+    insertBefore(parent, node, ref) {
+      if (parent instanceof TextSlot) throw new Error("A text node can't hold children")
+      if (parent instanceof QWidget) thaw(parent)
+      detach(node)
+      const list = childrenOf(parent)
+      const index = ref === undefined ? -1 : list.indexOf(ref)
+      if (index < 0) list.push(node)
+      else list.splice(index, 0, node)
+      parents.set(node, parent)
+      if (parent instanceof Container) return
+      if (node instanceof TextSlot) {
+        syncText(parent)
+        return
+      }
+      if (node instanceof Container) throw new Error("A container can't be placed")
+      const kind = kindOf(node)
+      if (kind?.overlay) {
+        // Not laid out in `parent`: settled at commit. A context menu belongs
+        // to its parent's right-click.
+        if (tags.get(node) === "contextMenu") {
+          if (!(parent instanceof QWidget)) throw new Error("<contextMenu> goes in a widget")
+          hostContextMenu(parent)
+        }
+        return
+      }
+      place(parent, node, index, list)
+    },
+
+    remove(node) {
+      detach(node)
+      if (isObj(node)) removed.add(node)
+    },
+
+    // Every child of `parent` at once, as when a list empties: one pass
+    // instead of a search through the child list for each.
+    removeChildren(parent, nodes) {
+      if (holdsOf(parent) !== "flex" || !(parent instanceof QWidget)) {
+        for (const node of nodes) this.remove(node)
+        return
+      }
+      const list = childrenOf(parent)
+      const gone = new Set(nodes)
+      const layout = layoutOf(parent)
+      for (const node of nodes) {
+        parents.delete(node)
+        if (!isObj(node)) continue
+        removed.add(node)
+        if (!(node instanceof QWidget) || kindOf(node)?.overlay) continue
+        layout?.removeWidget(node)
+        node.hide()
+        node.setParent(null as never)
+      }
+      children.set(parent, list.length === nodes.length ? [] : list.filter((node) => !gone.has(node)))
+      syncText(parent)
+    },
+
+    // A mount is closing, such as its window: hold the last frame while its
+    // widgets come down one by one, rather than painting each step.
+    unmounting(container) {
+      if (!(container instanceof QWidget) || frozen.has(container)) return
+      frozen.add(container)
+      container.setUpdatesEnabled(false)
+      // Usually the window closes next. If it stays, paint again once the
+      // teardown is done, or when something mounts into it.
+      setTimeout(() => thaw(container), 0)
+    },
+
+    parentOf(node) {
+      return parents.get(node)
+    },
+
+    nextOf(node) {
+      const parent = parents.get(node)
+      if (parent === undefined) return undefined
+      const list = childrenOf(parent)
+      return list[list.indexOf(node) + 1]
+    },
+
+    setEvents(node, handlers, dispatch, options) {
+      if (Object.keys(handlers).length === 0) events.delete(node)
+      else events.set(node, { handlers, dispatch, options })
+      if (handlers.keydown !== undefined) keyListening = true
+      if (node instanceof QWidget) {
+        for (const name in handlers) {
+          if (Pointer.pointerEvents.has(name)) Pointer.wire(node, name, (at, event, payload) => fire(at, event, payload))
+        }
+      }
+    },
+
+    elements: [Qt.name],
+    // Hot reload: a dev runtime (`QtHot`) swaps a mounted component's code in
+    // place through the hook `Renderer.mount` registers. No-op in production.
+    hot: true,
+    controlled: new Set([...valueProps, "focused"]),
+    runsMounts: true,
+
+    createContainer() {
+      return new Container()
+    },
+
+    commit() {
+      // Menus first, while every entry they drop is still alive.
+      for (const menu of dirtyMenus) rebuildMenu(menu)
+      dirtyMenus.clear()
+      for (const overlay of overlays) settleOverlay(overlay)
+      // A node removed in this flush and not placed again, in the window or
+      // a keep-alive container, is gone for good: free it.
+      for (const node of removed) {
+        if (!parents.has(node)) free(node)
+      }
+      removed.clear()
+      for (const [node, focus] of pendingFocus) {
+        if (!isAttached(node)) continue
+        if (focus && !node.hasFocus()) node.setFocus()
+        else if (!focus && node.hasFocus()) node.clearFocus()
+      }
+      pendingFocus.clear()
+      for (const area of scrollAreas) fitScroll(area)
+    },
+
+    head(head) {
+      const title = (head as { readonly title?: string | undefined } | undefined)?.title
+      if (title !== undefined && title !== lastTitle) {
+        lastTitle = title
+        options?.onTitle?.(title)
+      }
+    }
+  }
+}
+
+const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
+  const describe = (node: unknown): string =>
+    node === undefined
+      ? "-"
+      : node instanceof TextSlot
+      ? JSON.stringify(node.text)
+      : `<${(node as object).constructor.name}>`
+  const out = { ...host }
+  for (const name of ["insertBefore", "remove"] as const) {
+    const original = host[name] as (...args: Array<unknown>) => void
+    ;(out as any)[name] = (...args: Array<unknown>) => {
+      console.error(`[qt] ${name}(${args.map(describe).join(", ")})`)
+      return original(...args)
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Window: Qt.Host and GlobalEvents
+// ---------------------------------------------------------------------------
+
+/** Options for the window {@link run} and {@link layer} open. */
+export interface WindowOptions {
+  readonly title?: string | undefined
+  readonly width?: number | undefined
+  readonly height?: number | undefined
+  /** An application-wide Qt stylesheet. */
+  readonly styleSheet?: string | undefined
+  /** Called once the window is shown, such as to drive it from a script. */
+  readonly onOpen?: ((window: QMainWindow) => void) | undefined
+}
+
+/** An open window, with the widget its tree mounts into. */
+export interface Window {
+  readonly window: QMainWindow
+  readonly root: QWidget
+  /** Completes when the window closed or `QtCommand.quit()` ran. */
+  readonly closed: Deferred.Deferred<void>
+}
+
+type Listener = (payload: any, preventDefault: () => void) => void
+
+const mapRect = (node: QWidget, root: QWidget): Qt.Rect => {
+  const origin = node.mapTo(root, new QPoint(0, 0))
+  const size = node.size()
+  return { x: origin.x(), y: origin.y(), width: size.width(), height: size.height() }
+}
+
+const clipboardMode = (mode: Qt.ClipboardMode): QClipboardMode =>
+  mode === "selection" ? QClipboardMode.Selection : QClipboardMode.Clipboard
+
+// Windows closing because the app quit: their close isn't offered for veto.
+const quitting = new WeakSet<QMainWindow>()
+
+/**
+ * Opens a window (not yet shown) for the life of the Scope. Its `closed`
+ * completes when the user closes it, unless a
+ * `QtSubscription.onCloseRequested` refuses, or `QtCommand.quit()` runs.
+ */
+export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<Window, never, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.gen(function*() {
+      const closed = yield* Deferred.make<void>()
+      const window = new QMainWindow()
+      if (options?.title !== undefined) window.setWindowTitle(options.title)
+      window.resize(options?.width ?? 480, options?.height ?? 320)
+      if (options?.styleSheet !== undefined) QApplication.instance().setStyleSheet(options.styleSheet)
+      const root = new QWidget()
+      root.setObjectName("root")
+      root.setLayout(new FlexLayout())
+      window.setCentralWidget(root)
+      return { window, root, closed }
+    }),
+    ({ window }) =>
+      Effect.sync(() => {
+        Windows.drop(window)
+        quitting.add(window)
+        window.close()
+      })
+  )
+
+/**
+ * `Qt.Host` for an open window, with its `QtSubscription.GlobalEvents` (a
+ * Reference, so it doesn't show in the type).
+ */
+export interface WindowServicesOptions {
+  /** Hears each dialog a Command opens, such as for a test to answer it. */
+  readonly onDialog?: Dialogs.OnDialog | undefined
+}
+
+export const windowServices = (
+  { closed, root, window }: Window,
+  options?: WindowServicesOptions | undefined
+): Context.Context<Qt.Host> => {
+  const listeners = new Map<string, Set<Listener>>()
+  const done = () => Deferred.doneUnsafe(closed, Exit.void)
+
+  // Offers an event to its listeners; true when one prevented it.
+  const offer = (event: keyof QtSubscription.WindowEvents, payload: object): boolean => {
+    let prevented = false
+    const preventDefault = () => {
+      prevented = true
+    }
+    for (const listener of [...(listeners.get(event) ?? [])]) {
+      listener({ ...payload, defaultPrevented: prevented }, preventDefault)
+    }
+    return prevented
+  }
+
+  window.addEventListener(WidgetEventTypes.Close, (native: any) => {
+    if (!quitting.has(window) && offer("close", {})) {
+      // Refused: QWidget::closeEvent would accept it again, so skip it.
+      new QKeyEvent(native).ignore()
+      window.setEventProcessed(true)
+      return
+    }
+    done()
+  })
+  window.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
+    if (!listeners.get("keypress")?.size) return
+    const key = new QKeyEvent(native)
+    const payload = QtKeyboard.payload(key.key(), key.modifiers(), key.text(), key.isAutoRepeat(), false)
+    if (offer("keypress", payload)) {
+      key.accept()
+      window.setEventProcessed(true)
+    }
+  })
+  window.addEventListener(WidgetEventTypes.Resize, () => {
+    const size = window.size()
+    offer("resize", { width: size.width(), height: size.height() })
+  })
+  window.addEventListener(WidgetEventTypes.WindowActivate, () => {
+    Windows.raise(window)
+    offer("activation", { active: true })
+  })
+  window.addEventListener(WidgetEventTypes.WindowDeactivate, () => {
+    offer("activation", { active: false })
+  })
+
+  const events: QtSubscription.GlobalEvents = {
+    listen: (event, listener) => {
+      let set = listeners.get(event)
+      if (set === undefined) listeners.set(event, set = new Set())
+      set.add(listener)
+      return () => {
+        set.delete(listener)
+      }
+    },
+    shortcut: (keys, listener) => {
+      const shortcut = new QShortcut(window)
+      shortcut.setKey(new QKeySequence(keys))
+      shortcut.setContext(ShortcutContext.WindowShortcut)
+      shortcut.addEventListener("activated", listener)
+      return () => {
+        shortcut.setEnabled(false)
+        shortcut.delete()
+      }
+    }
+  }
+
+  return Context.make(Qt.Host, {
+    focus: (node) => node.setFocus(),
+    blur: (node) => node.clearFocus(),
+    measure: (node) => mapRect(node, root),
+    scrollTo: (node, position) => {
+      if (typeof position === "number") node.verticalScrollBar().setValue(position)
+      else {
+        node.horizontalScrollBar().setValue(position.x)
+        node.verticalScrollBar().setValue(position.y)
+      }
+    },
+    scrollBy: (node, delta) => {
+      const v = node.verticalScrollBar()
+      if (typeof delta === "number") v.setValue(v.value() + delta)
+      else {
+        const h = node.horizontalScrollBar()
+        h.setValue(h.value() + delta.x)
+        v.setValue(v.value() + delta.y)
+      }
+    },
+    readClipboard: (mode) => QApplication.clipboard()?.text(clipboardMode(mode)) ?? "",
+    writeClipboard: (text, mode) => QApplication.clipboard()?.setText(text, clipboardMode(mode)),
+    // Over the window the user is in: a `window` element's, else the main one.
+    fileDialog: (dialog, signal) => Dialogs.fileDialog(Windows.top(window), dialog, signal, options?.onDialog),
+    messageBox: (box, signal) => Dialogs.messageBox(Windows.top(window), box, signal, options?.onDialog),
+    quit: done
+  }).pipe(Context.add(QtSubscription.GlobalEvents, events))
+}
+
+/** The window {@link layer} opened, to mount into with `Renderer.mount(…, root)`. */
+export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui-qt/QtHost/Root") {}
+
+/**
+ * Opens and shows a window for the life of the Layer and provides the
+ * Renderer, `Qt.Host`, `QtSubscription.GlobalEvents` and {@link Root} for it.
+ */
+export const layer = (
+  options?: WindowOptions | undefined
+): Layer.Layer<Renderer.Renderer | Qt.Host | Root> =>
+  Layer.effectContext(
+    Effect.map(openWindow(options), (win) => {
+      win.window.show()
+      options?.onOpen?.(win.window)
+      return windowServices(win).pipe(
+        Context.add(Renderer.Renderer, {
+          host: makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
+        }),
+        Context.add(Root, win)
+      )
+    })
+  )
+
+// ---------------------------------------------------------------------------
+// Mounting
+// ---------------------------------------------------------------------------
+
+export interface MountOptions<V extends View.Elements, RF = never, Events = unknown> {
+  readonly onEmit?: ((event: Events) => void) | undefined
+  readonly fallback?:
+    | ((failure: AsyncResult.Failure<never, unknown>, h: View.WithTags<never, {}, V>) => View.Content<never, RF>)
+    | undefined
+  readonly window?: WindowOptions | undefined
+}
+
+/** Passes when a root component renders Qt elements or is host-neutral. */
+export type QtRoot<V> = [Renderer.HostOf<V>] extends [Qt.Host] ? unknown
+  : { readonly "QtHost.run shows Qt elements. This root's vocabulary needs": Renderer.HostOf<V> }
+
+/**
+ * Opens a window, mounts `component` into it and runs until the window
+ * closes or `QtCommand.quit()` runs, then closes the Scope and quits Qt.
+ */
+export const run = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RF = never, RP = never>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtRoot<V>,
+  props: Component.PropsInput<Props, never, RP>,
+  options?: MountOptions<V, RF, Events> | undefined
+): Effect.Effect<void, never, Exclude<R | RF | RP, Qt.Host>> =>
+  Effect.scoped(
+    Effect.gen(function*() {
+      const win = yield* openWindow(options?.window)
+      const host = makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
+      yield* Effect.provideContext(
+        Renderer.mount(component as any, props as any, win.root, {
+          onEmit: options?.onEmit,
+          fallback: options?.fallback as any
+        }),
+        windowServices(win).pipe(Context.add(Renderer.Renderer, { host }))
+      )
+      // Shown once the first render is in, so the window never opens empty.
+      win.window.show()
+      options?.window?.onOpen?.(win.window)
+      yield* Deferred.await(win.closed)
+    })
+  ).pipe(Effect.ensuring(Effect.sync(() => QApplication.instance().quit()))) as any
