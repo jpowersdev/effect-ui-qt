@@ -1,6 +1,6 @@
-// Logic tests on `@effect/ui`'s TestHost: no Qt widgets involved.
+// Logic tests on `effect/ui`'s TestHost: no Qt widgets involved.
 import { describe, it } from "@effect/vitest"
-import { Locator, TestHost } from "@effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { Effect, Layer } from "effect"
 import { Showcase, SIZES } from "../examples/showcase/Showcase.ts"
 import { QtPlay, TestQtEvents } from "../src/testing/index.ts"

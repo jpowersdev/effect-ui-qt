@@ -5,7 +5,7 @@
  * **Details**
  *
  * The Qt host sets `hot: true`, so in development `Renderer.mount` registers
- * its root with Effect UI's swap hook (`globalThis[Symbol.for("@effect/ui/hot/swap")]`).
+ * its root with Effect UI's swap hook (`globalThis[Symbol.for("effect/ui/hot/swap")]`).
  * In the browser Vite calls that hook; under qode, this module does: it
  * watches files, re-imports a changed module under a fresh URL, and hands the
  * hook the module's first and new exports. The hook swaps components in
@@ -28,7 +28,7 @@ import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
-const swapKey = Symbol.for("@effect/ui/hot/swap")
+const swapKey = Symbol.for("effect/ui/hot/swap")
 
 type Exports = Readonly<Record<string, unknown>>
 type Swap = (first: Exports, next: Exports, names: ReadonlyArray<string>) => boolean

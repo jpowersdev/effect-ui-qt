@@ -4,5 +4,8 @@
 allowBuilds:
   "@nodegui/nodegui": false
   "@nodegui/qode": false
+minimumReleaseAgeExclude:
+  - "@effect/vitest@4.2.0"
+  - effect@4.2.0
 patchedDependencies:
   '@nodegui/nodegui': patches/@nodegui__nodegui.patch

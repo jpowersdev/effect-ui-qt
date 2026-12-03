@@ -6,8 +6,8 @@
  * @stability experimental
  * @since 0.0.0
  */
-import * as Subscription from "@effect/ui/Subscription"
-import type * as View from "@effect/ui/View"
+import * as Subscription from "effect/ui/Subscription"
+import type * as View from "effect/ui/View"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import { hear } from "./internal/heard.ts"

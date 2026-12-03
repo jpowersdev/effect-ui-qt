@@ -1,6 +1,6 @@
 /**
  * Fakes for the Qt window: window events to fire from a test, and a `Qt.Host`
- * that records what Commands asked of it. For tests on `@effect/ui`'s
+ * that records what Commands asked of it. For tests on `effect/ui`'s
  * `TestHost`, which need no Qt at all.
  *
  * @stability experimental

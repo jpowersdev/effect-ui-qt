@@ -1,5 +1,5 @@
 // The cross-host task list: its shared logic alone, then the Qt app.
-import { Locator, Story, TestHost } from "@effect/ui/testing"
+import { Locator, Story, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QScrollArea } from "@nodegui/nodegui"
 import { Effect, Layer } from "effect"

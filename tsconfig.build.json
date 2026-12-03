@@ -1,0 +1,16 @@
+{
+  // `pnpm build`: compiles src/ to dist/ as JavaScript with declarations.
+  // Node won't strip types from .ts files under node_modules, so the package
+  // ships JavaScript; relative `.ts` imports are rewritten to `.js`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "exclude": []
+}

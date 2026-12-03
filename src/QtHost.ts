@@ -1,5 +1,5 @@
 /**
- * The Qt host for `@effect/ui`: mounts a component tree into a NodeGui
+ * The Qt host for `effect/ui`: mounts a component tree into a NodeGui
  * `QMainWindow`, maps elements onto Qt widgets laid out by NodeGui's
  * FlexLayout, keeps controlled widgets in step with the Model, bridges window
  * events to `QtSubscription`, and owns the window's lifecycle.
@@ -10,9 +10,9 @@
  * @stability experimental
  * @since 0.0.0
  */
-import type * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
-import type * as View from "@effect/ui/View"
+import type * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as View from "effect/ui/View"
 import {
   FlexLayout,
   QAction,
@@ -71,15 +71,12 @@ class TextSlot {
   }
 }
 
-/** Holds a kept child's nodes while it's out of the window (`h.keepAlive`). */
-class Container {}
-
 /** A Qt object the host made: a widget, an action or a tray icon. */
 type Obj = QWidget | QAction | QSystemTrayIcon
 
-type HostNode = Obj | TextSlot | Container
+type HostNode = Obj | TextSlot
 
-type Parent = Obj | Container
+type Parent = Obj
 
 const isObj = (node: unknown): node is Obj =>
   node instanceof QWidget || node instanceof QAction || node instanceof QSystemTrayIcon
@@ -467,7 +464,6 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     const index = list.indexOf(node)
     if (index >= 0) list.splice(index, 1)
     parents.delete(node)
-    if (parent instanceof Container) return
     if (node instanceof TextSlot) {
       syncText(parent)
       return
@@ -612,7 +608,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       dirtyMenus.delete(node)
       options?.onFree?.(node)
     }
-    if (isObj(node) || node instanceof Container) {
+    if (isObj(node)) {
       for (const child of children.get(node) ?? []) forget(child)
     }
   }
@@ -744,12 +740,10 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       if (index < 0) list.push(node)
       else list.splice(index, 0, node)
       parents.set(node, parent)
-      if (parent instanceof Container) return
       if (node instanceof TextSlot) {
         syncText(parent)
         return
       }
-      if (node instanceof Container) throw new Error("A container can't be placed")
       const kind = kindOf(node)
       if (kind?.overlay) {
         // Not laid out in `parent`: settled at commit. A context menu belongs
@@ -771,7 +765,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     // Every child of `parent` at once, as when a list empties: one pass
     // instead of a search through the child list for each.
     removeChildren(parent, nodes) {
-      if (holdsOf(parent) !== "flex" || !(parent instanceof QWidget)) {
+      if (!(parent instanceof QWidget) || holdsOf(parent) !== "flex") {
         for (const node of nodes) this.remove(node)
         return
       }
@@ -831,17 +825,13 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     controlled: new Set([...valueProps, "focused"]),
     runsMounts: true,
 
-    createContainer() {
-      return new Container()
-    },
-
     commit() {
       // Menus first, while every entry they drop is still alive.
       for (const menu of dirtyMenus) rebuildMenu(menu)
       dirtyMenus.clear()
       for (const overlay of overlays) settleOverlay(overlay)
-      // A node removed in this flush and not placed again, in the window or
-      // a keep-alive container, is gone for good: free it.
+      // A node removed in this flush and not placed again is gone for good:
+      // free it.
       for (const node of removed) {
         if (!parents.has(node)) free(node)
       }

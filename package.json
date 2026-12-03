@@ -3,14 +3,28 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Qt 6 (NodeGui) widget vocabulary and host for @effect/ui",
+  "description": "Qt 6 (NodeGui) widget vocabulary and host for Effect UI (effect/ui)",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing/index.ts",
-    "./*": "./src/*.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
   },
+  "files": [
+    "dist",
+    "src"
+  ],
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "build:addon": "node scripts/build-addon.mjs",
     "check": "tsc --noEmit",
     "example": "$QODE examples/counter/main.ts",
@@ -21,16 +35,14 @@
     "tasks": "$QODE examples/tasks/qt/main.ts"
   },
   "peerDependencies": {
-    "@effect/ui": "*",
     "@nodegui/nodegui": "^0.74.2",
-    "effect": "^4.1.7"
+    "effect": "^4.2.0"
   },
   "devDependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@main",
-    "@effect/vitest": "4.1.7",
+    "@effect/vitest": "4.2.0",
     "@nodegui/nodegui": "0.74.2",
     "@types/node": "^24.10.0",
-    "effect": "4.1.7",
+    "effect": "4.2.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

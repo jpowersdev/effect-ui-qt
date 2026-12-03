@@ -1,10 +1,10 @@
 // The notes example: flows on TestHost (dialogs answered by the recorder),
 // then the same app on real widgets.
-import { Locator, TestHost } from "@effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { QListWidget, QMainWindow, QMenu, QMenuBar } from "@nodegui/nodegui"
 import { Schema } from "effect"
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Qt, QtCommand } from "../src/index.ts"
 import { Effect, Layer } from "effect"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"

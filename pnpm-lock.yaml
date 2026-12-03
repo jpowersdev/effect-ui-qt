@@ -5,27 +5,24 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@nodegui/nodegui': bd5876cf37baa137d94f11e36e6fe29d98c7ff30b2f7a6b7083ecd15aef3bcb5
+  '@nodegui/nodegui': e9b911c0362cfbb044d418a41cdf7fe7826e9fa893e181065014c8f89b532ee9
 
 importers:
 
   .:
     devDependencies:
-      '@effect/ui':
-        specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7)
       '@effect/vitest':
-        specifier: 4.1.7
-        version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)))
       '@nodegui/nodegui':
         specifier: 0.74.2
-        version: 0.74.2(patch_hash=bd5876cf37baa137d94f11e36e6fe29d98c7ff30b2f7a6b7083ecd15aef3bcb5)
+        version: 0.74.2(patch_hash=e9b911c0362cfbb044d418a41cdf7fe7826e9fa893e181065014c8f89b532ee9)
       '@types/node':
         specifier: ^24.10.0
         version: 24.19.4
       effect:
-        specifier: 4.1.7
-        version: 4.1.7
+        specifier: 4.2.0
+        version: 4.2.0
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -41,16 +38,10 @@ packages:
   7zip-min@1.4.5:
     resolution: {integrity: sha512-S+FzNwJFKF5LgQYs+hPQo+qeffdi+259Ak63rWEfkHP9arsU8gbe5K+4HscuWN1ih1lP1gTjDNPddbU0qhPtHQ==}
 
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main':
-    resolution: {integrity: sha512-NWpUOSgnBrGWucyyeeN10r/F8CuUrTZjkt6h518n++mvXsNNBkvVKx79VgTYmpD5DbsN2J5M42Yug7NpJtD5YA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main}
-    version: 0.0.0
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
     peerDependencies:
-      effect: ^4.1.4
-
-  '@effect/vitest@4.1.7':
-    resolution: {integrity: sha512-4Rj7db3Zol7HtCkuQ2KZ26KrbIWIKAS2rpvH5s3drB1sMZh93nSaK6zXZ6EOtMtWl2CM/flz7tJ8ADaMCRHUWw==}
-    peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.0
       vitest: '>=5.0.0 <6.0.0'
 
   '@jridgewell/resolve-uri@3.1.3':
@@ -324,8 +315,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  effect@4.1.7:
-    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -900,13 +891,9 @@ snapshots:
     dependencies:
       7zip-bin: 5.1.1
 
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7)':
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)))':
     dependencies:
-      effect: 4.1.7
-
-  '@effect/vitest@4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)))':
-    dependencies:
-      effect: 4.1.7
+      effect: 4.2.0
       vitest: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4))
 
   '@jridgewell/resolve-uri@3.1.3': {}
@@ -930,7 +917,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@nodegui/nodegui@0.74.2(patch_hash=bd5876cf37baa137d94f11e36e6fe29d98c7ff30b2f7a6b7083ecd15aef3bcb5)':
+  '@nodegui/nodegui@0.74.2(patch_hash=e9b911c0362cfbb044d418a41cdf7fe7826e9fa893e181065014c8f89b532ee9)':
     dependencies:
       '@nodegui/artifact-installer': 1.1.0
       '@nodegui/qode': 24.12.0-rc19
@@ -1151,7 +1138,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  effect@4.1.7: {}
+  effect@4.2.0: {}
 
   emoji-regex@8.0.0: {}
 

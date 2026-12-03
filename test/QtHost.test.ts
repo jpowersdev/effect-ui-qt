@@ -1,5 +1,5 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
 import { Effect, Schema } from "effect"
@@ -81,18 +81,17 @@ describe("QtHost on real widgets", () => {
       assert.strictEqual(items(), "item c item b item a")
     }))
 
-  it.effect("keeps a hidden tab's widgets and state (keep-alive containers)", () =>
+  it.effect("keeps a hidden tab's state (bound children)", () =>
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Showcase, {}, { width: 760, height: 520 })
       yield* app.click("Count one")
       yield* app.click("Count one")
-      const kept = app.find("one: clicked 2 times")
       yield* app.click("Tab two")
       assert.include(app.texts(), "two: clicked 0 times")
       assert.notInclude(app.texts(), "one: clicked 2 times")
       yield* app.click("Tab one")
+      // The Model survived; its widgets were built again.
       assert.include(app.texts(), "one: clicked 2 times")
-      assert.strictEqual(app.find("one: clicked 2 times"), kept, "the same QLabel came back")
     }))
 
   it.effect("drives checkbox, slider and textarea", () =>

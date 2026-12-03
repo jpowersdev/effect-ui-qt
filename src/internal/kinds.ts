@@ -111,6 +111,19 @@ const toDate = (value: string): QDate => {
 
 // -- data views: rebuilt from their props, keyed so selection survives ------
 
+// Stock NodeGui deletes an item when its JavaScript wrapper is collected,
+// even after a view took it: the view deletes it too, on a rebuild or when
+// it's destroyed, and collecting the wrapper then crashes. This repository's
+// NodeGui patch hands the item to Qt (it also adds `QWidget.simulate`, which
+// tells it's there). Without the patch, the host keeps every item's wrapper,
+// so it's never collected: the items are still freed, the wrappers leak.
+const patched = typeof (QWidget.prototype as { simulate?: unknown }).simulate === "function"
+const retained: Array<QTreeWidgetItem | QTableWidgetItem> = []
+const owned = <A extends QTreeWidgetItem | QTableWidgetItem>(item: A): A => {
+  if (!patched) retained.push(item)
+  return item
+}
+
 const treeIds = new WeakMap<QTreeWidget, Map<string, QTreeWidgetItem>>()
 const treeExpanded = new WeakMap<QTreeWidget, Set<string>>()
 
@@ -124,7 +137,7 @@ const buildTree = (tree: QTreeWidget, nodes: ReadonlyArray<Qt.TreeNode>): void =
   tree.clear()
   const add = (node: Qt.TreeNode, parent: QTreeWidgetItem | undefined) => {
     const cells = [...(node.cells ?? [node.label ?? ""])]
-    const item = parent === undefined ? new QTreeWidgetItem(cells) : new QTreeWidgetItem(parent, cells)
+    const item = owned(parent === undefined ? new QTreeWidgetItem(cells) : new QTreeWidgetItem(parent, cells))
     item.setData(0, ItemDataRole.UserRole, node.id)
     if (parent === undefined) tree.addTopLevelItem(item)
     ids.set(node.id, item)
@@ -482,7 +495,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
         const rows = (value as ReadonlyArray<ReadonlyArray<string>> | undefined) ?? []
         ctx.suppress(() => {
           node.setRowCount(rows.length)
-          rows.forEach((cells, r) => cells.forEach((cell, c) => node.setItem(r, c, new QTableWidgetItem(cell))))
+          rows.forEach((cells, r) => cells.forEach((cell, c) => node.setItem(r, c, owned(new QTableWidgetItem(cell)))))
         })
         ctx.revert(node)
       }

@@ -1,6 +1,6 @@
 // The task list's logic, shared by the Qt and Expo apps. It imports no host:
 // each app finishes it with a view (and, if it likes, messages of its own).
-import { Component, Head, UiSchema } from "@effect/ui"
+import { Component, Head, UiSchema } from "effect/ui"
 import { Schema } from "effect"
 
 export const Filter = Schema.Literals(["all", "active", "done"])

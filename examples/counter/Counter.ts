@@ -1,4 +1,4 @@
-import { Head, UiSchema } from "@effect/ui"
+import { Head, UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { Qt, QtCommand } from "../../src/index.ts"
 

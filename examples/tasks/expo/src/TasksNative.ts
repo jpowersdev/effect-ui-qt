@@ -1,6 +1,6 @@
 // The Android app: the shared logic, a touch view, and what only the phone
 // has: the system alert before clearing.
-import { Command, Component, UiSchema } from "@effect/ui"
+import { Command, Component, UiSchema } from "effect/ui"
 import { Alert, Pressable } from "@effect/ui-native/kit"
 import * as Native from "@effect/ui-native/Native"
 import { Result } from "effect"

@@ -1,5 +1,5 @@
 // Effect UI's host-agnostic Query and RouterStack, on real Qt widgets.
-import { Command, Head, Query, Route, Router, RouterStack, UiSchema } from "@effect/ui"
+import { Command, Head, Query, Route, Router, RouterStack, UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { Deferred, Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -105,11 +105,14 @@ const Tracker = Qt.component({
       h.button.enabled(stack.length > 1).on("clicked", TrackerMessage.PressedBack()).children("Back"),
       RouterStack.Screens(h, {
         entries: stack,
-        screen: (s, { route }) =>
-          IssueRoute.match(route, {
-            Issues: () => IssueList(s, { key: "issues" }),
-            Issue: ({ params }) => IssuePage(s, { key: "issue", props: params })
-          })
+        // A covered screen stays mounted; the host's `visible` hides it.
+        screen: (s, { route }, covered) =>
+          s.el("view").prop("visible", !covered).children(
+            IssueRoute.match(route, {
+              Issues: () => IssueList(s, { key: "issues" }),
+              Issue: ({ params }) => IssuePage(s, { key: "issue", props: params })
+            })
+          )
       })
     )
 })

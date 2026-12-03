@@ -68,7 +68,7 @@ Any free port works in place of 8082. Edits to `src/` or `../shared/` reload on 
 the shared logic.
 
 `metro.config.ts` adds `shared/` to the folders Metro watches, and resolves the shared file's
-imports (`@effect/ui`, `effect`) from this app's `node_modules`, as if it sat in `src/`.
+imports (`effect`, including `effect/ui`) from this app's `node_modules`, as if it sat in `src/`.
 Otherwise they'd come from the repository's own `node_modules`, and the bundle would hold two
 copies of each. The resolver is set before `NativeMetro.withEffectUi`, so a release build's
 Vite pre-bundle uses it too.

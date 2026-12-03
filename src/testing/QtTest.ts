@@ -15,9 +15,9 @@
  * @stability experimental
  * @since 0.0.0
  */
-import type * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
-import type * as View from "@effect/ui/View"
+import type * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as View from "effect/ui/View"
 import {
   QAction,
   QApplication,

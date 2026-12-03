@@ -1,6 +1,6 @@
 // A tour of the widgets beyond the basics: tabs, group boxes, radios, spin
 // boxes, dates, progress, a table, a tree, and pointer and drop events.
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { Qt } from "../../src/index.ts"
 

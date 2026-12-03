@@ -5,9 +5,9 @@
  * @stability experimental
  * @since 0.0.0
  */
-import * as Command from "@effect/ui/Command"
-import * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
+import * as Command from "effect/ui/Command"
+import * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
 import type * as NG from "@nodegui/nodegui"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

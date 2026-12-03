@@ -1,7 +1,7 @@
 // A small notes app: a menu bar with shortcuts, file dialogs, notes saved as
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
-import { Command, Head, UiSchema } from "@effect/ui"
+import { Command, Head, UiSchema } from "effect/ui"
 import { Effect, Option, Schema } from "effect"
 import { readFile, writeFile } from "node:fs/promises"
 import { basename } from "node:path"

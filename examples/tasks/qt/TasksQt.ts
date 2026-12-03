@@ -1,6 +1,6 @@
 // The Qt app: the shared logic, a desktop view, and what only a desktop has:
 // a menu bar with shortcuts, and a confirmation before clearing.
-import { Component, UiSchema } from "@effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { Option } from "effect"
 import { Qt, QtCommand } from "../../../src/index.ts"
 import { FILTERS, filterLabel, summary, TasksLogic, TasksMessage, visible } from "../shared/Tasks.ts"

@@ -1,5 +1,5 @@
 /**
- * The Qt widget vocabulary for `@effect/ui`: Qt tags on `h`, typed styles,
+ * The Qt widget vocabulary for `effect/ui`: Qt tags on `h`, typed styles,
  * plain-data event payloads, controlled properties and the `Qt.Host` service.
  *
  * Define Qt components with `Qt.component`, which puts these tags on `h`, and
@@ -8,9 +8,9 @@
  * @stability experimental
  * @since 0.0.0
  */
-import * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
-import * as View from "@effect/ui/View"
+import * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import * as View from "effect/ui/View"
 import type * as NG from "@nodegui/nodegui"
 import * as Context from "effect/Context"
 
@@ -85,7 +85,7 @@ export interface MessageBoxOptions {
   readonly buttons: ReadonlyArray<string>
 }
 
-declare module "@effect/ui/Command" {
+declare module "effect/ui/Command" {
   interface FrameworkServices {
     readonly QtHost: Host
   }

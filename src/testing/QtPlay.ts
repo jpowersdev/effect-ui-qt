@@ -1,5 +1,5 @@
 /**
- * Interaction tests for Qt components on `@effect/ui`'s `TestHost`: steps
+ * Interaction tests for Qt components on `effect/ui`'s `TestHost`: steps
  * that act as a user does (click, type, choose, slide, press keys and
  * shortcuts, close the window) and settle on their own. No Qt is loaded.
  *
@@ -18,13 +18,13 @@
  * @stability experimental
  * @since 0.0.0
  */
-import type * as Component from "@effect/ui/Component"
-import * as Renderer from "@effect/ui/Renderer"
-import type * as Case from "@effect/ui/testing/Case"
-import * as Locator from "@effect/ui/testing/Locator"
-import * as Play from "@effect/ui/testing/Play"
-import * as TestHost from "@effect/ui/testing/TestHost"
-import type * as View from "@effect/ui/View"
+import type * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as Case from "effect/ui/testing/Case"
+import * as Locator from "effect/ui/testing/Locator"
+import * as Play from "effect/ui/testing/Play"
+import * as TestHost from "effect/ui/testing/TestHost"
+import type * as View from "effect/ui/View"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"

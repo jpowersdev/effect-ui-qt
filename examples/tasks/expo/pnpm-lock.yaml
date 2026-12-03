@@ -8,15 +8,12 @@ importers:
 
   .:
     dependencies:
-      '@effect/ui':
-        specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7)
       '@effect/ui-native':
-        specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@main
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@main(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7))(effect@4.1.7)(flow-remove-types@2.343.0)(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(sucrase@3.35.1)(vite@8.4.0(@types/node@24.19.4)(terser@5.51.4))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(flow-remove-types@2.343.0)(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(sucrase@3.35.1)(vite@8.4.0(@types/node@24.19.4)(terser@5.51.4))
       effect:
-        specifier: 4.1.7
-        version: 4.1.7
+        specifier: 4.2.0
+        version: 4.2.0
       expo:
         specifier: ~58.1.0
         version: 58.1.0(@babel/core@7.29.16(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@5.9.3)
@@ -409,12 +406,10 @@ packages:
     resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
 
-  '@effect/ui-native@https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@main':
-    resolution: {integrity: sha512-r4x86GSUDauAxWAN0ysx5oKGDx4AMjKs4sKUcYhvk1XW/mxNJmuTVzT8Bt4+Sw81S6de2KehZmtFV9U6gHXKBA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@main}
-    version: 0.0.0
+  '@effect/ui-native@4.2.0':
+    resolution: {integrity: sha512-wiOAtf3bZD/07VHk4cXv2t1CHg89urIlHypHp301iWYcOAQEcNOtp2iQK5pH1gNlQcYGI8StzMg/bvgWDPK8mw==}
     peerDependencies:
-      '@effect/ui': ^0.0.0
-      effect: ^4.1.4
+      effect: ^4.2.0
       flow-remove-types: ^2.343.0
       react-native: '>=0.83.0'
       react-native-macos: '>=0.83.0'
@@ -429,12 +424,6 @@ packages:
         optional: true
       vite:
         optional: true
-
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main':
-    resolution: {integrity: sha512-NWpUOSgnBrGWucyyeeN10r/F8CuUrTZjkt6h518n++mvXsNNBkvVKx79VgTYmpD5DbsN2J5M42Yug7NpJtD5YA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main}
-    version: 0.0.0
-    peerDependencies:
-      effect: ^4.1.4
 
   '@expo/cli@58.1.22':
     resolution: {integrity: sha512-4hZuA2DkV7dQyXkOk0Ek1NzePRGRTxy6bFQqK12k8xYSsv1R5nGLiAu8kDWyNuA9BP4ORN7vOfkuTUnMGRhS6Q==}
@@ -1211,8 +1200,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.1.7:
-    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   electron-to-chromium@1.5.496:
     resolution: {integrity: sha512-4sf4mO47X5zvV2sdcuxiI2JCk7isjijaim3YGhl3bleY+fOf7dvua8Ucg889v3htWk8bP3T2+eYVxx9bUGTvPQ==}
@@ -2882,19 +2871,14 @@ snapshots:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@effect/ui-native@https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@main(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7))(effect@4.1.7)(flow-remove-types@2.343.0)(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(sucrase@3.35.1)(vite@8.4.0(@types/node@24.19.4)(terser@5.51.4))':
+  '@effect/ui-native@4.2.0(effect@4.2.0)(flow-remove-types@2.343.0)(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(sucrase@3.35.1)(vite@8.4.0(@types/node@24.19.4)(terser@5.51.4))':
     dependencies:
-      '@effect/ui': https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7)
-      effect: 4.1.7
+      effect: 4.2.0
       react-native: 0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
     optionalDependencies:
       flow-remove-types: 2.343.0
       sucrase: 3.35.1
       vite: 8.4.0(@types/node@24.19.4)(terser@5.51.4)
-
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.1.7)':
-    dependencies:
-      effect: 4.1.7
 
   '@expo/cli@58.1.22(fb815913e70e0a224415ad1c4791f907)':
     dependencies:
@@ -3796,7 +3780,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.1.7: {}
+  effect@4.2.0: {}
 
   electron-to-chromium@1.5.496: {}
 

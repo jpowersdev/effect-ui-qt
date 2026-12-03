@@ -4,10 +4,21 @@
 
 A Qt 6 host for [Effect UI](https://ui.effect.website/) on Linux desktops, built on
 [NodeGui](https://nodegui.org/) (Qt Widgets with Yoga flexbox, run by NodeGui's Node fork, qode).
-Planned to be published as `@jpowersdev/effect-ui-qt`.
+It follows `@effect/ui-opentui`'s layout: a vocabulary, a host, Commands, Subscriptions and a
+testing entry point.
 
-**Status: experimental.** It follows `@effect/ui-opentui`'s layout: a vocabulary, a host, Commands,
-Subscriptions and a testing entry point.
+## Status
+
+**Experimental, and not on npm yet.** Expect breaking changes.
+
+- It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
+- It has been run only on Linux: NixOS with KDE Plasma, and offscreen in tests. NodeGui
+  supports macOS and Windows too, but nothing here has been tried on them.
+- The dev setup is a Nix flake. Elsewhere, NodeGui's own install scripts download Qt and
+  qode, but the scripts here assume the flake's shell.
+- This repository patches NodeGui (see [The NodeGui patch](#the-nodegui-patch)). An app that
+  depends on this package gets stock NodeGui, because pnpm applies a patch only in the
+  project that declares it.
 
 ![The notes example on KDE Plasma](docs/notes-plasma.png)
 
@@ -19,7 +30,7 @@ pnpm install
 pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
 pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
 pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
-pnpm showcase        # the basics, shortcuts, close veto, commands, kept tabs
+pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
 pnpm example         # the small counter
 pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
 ```
@@ -136,8 +147,10 @@ matching Qt setter: `enabled` calls `setEnabled`.
 - `QtSubscription`: `shortcuts` (Qt's `QShortcut`: `"Ctrl+S"`), `onCloseRequested` (return
   a message to keep the window open), `onKeyPress` (keys no widget consumed), `onResize`,
   `onActivationChange`.
-- `h.keepAlive` works: the host provides `createContainer`, so a kept child's widgets and
-  state survive while it's hidden.
+- Bound children (`children` on the component, placed with `h.children`) keep their Model
+  while the view leaves them out, as the showcase's tabs do. Their widgets are built again
+  when they're placed again. To keep the widgets too, keep the child placed in an element
+  hidden with `.visible(false)`.
 
 ## Hot reload
 
@@ -152,21 +165,18 @@ that imports it keeps the first exports, which the swap updates in place for com
 ## Host hooks
 
 The host implements the optional `Renderer.Host` hooks the runtime uses:
-- **`createContainer`** for keep-alive.
 - **`unmounting`** holds the window's last frame while a mount closes, instead of painting
   each widget's removal.
 - **`hot`** turns on hot reload.
-- **`removeChildren`** removes a parent's children in one pass. The current runtime doesn't
-  call it yet.
+- **`removeChildren`** removes a parent's children in one pass.
 
-`events` isn't implemented. The runtime calls only `events.listen`, never `events.connect`,
-so a host can't yet rely on it in place of `setEvents`. Events already work the way `connect`
+The host uses `setEvents`, not the `events` hook. Its events already work the way `events`
 expects: signals are wired once per widget, and an event resolves its handlers along the
 path from its widget up. Switching is one function (`along` in `QtHost.ts`).
 
 ## Testing (`@jpowersdev/effect-ui-qt/testing`)
 
-- `QtPlay` acts as a user on `@effect/ui`'s `TestHost`, with no Qt involved. Its steps are
+- `QtPlay` acts as a user on `effect/ui`'s `TestHost`, with no Qt involved. Its steps are
   `click`, `type`, `fill`, `pressEnter`, `pressKey`, `shortcut`, `choose`, `slide`,
   `setDate`, `pick`, `activate`, `trigger` (menu actions), `drop`, `closeWindow`,
   `requestClose` and `resize`, plus `Play`'s own `fire` for any event. It adds the matchers
@@ -196,12 +206,13 @@ specifics apply:
 
 - `QT_HOST_TRACE=1` logs every structural call the renderer makes on the host.
 - Effect UI's Query and RouterStack work on this host. `test/effect-ui.test.ts` loads a query
-  and drives a screen stack on real widgets.
+  and drives a screen stack on real widgets. RouterStack keeps covered screens mounted and
+  leaves hiding them to the app: draw each screen in `s.el("view").prop("visible", !covered)`.
 
 ## The NodeGui patch
 
 `patches/@nodegui__nodegui.patch` (applied by pnpm on install, then built by
-`pnpm build:addon`) adds two bindings and fixes six bugs in NodeGui 0.74.2:
+`pnpm build:addon`) adds bindings and fixes bugs in NodeGui 0.74.2:
 
 - `QWidget.simulate(kind, options)` synthesizes input for tests: mouse and keyboard through
   Qt's `QTest` (so key presses reach Qt's shortcuts), and wheel, drag-and-drop, context-menu
@@ -214,10 +225,40 @@ specifics apply:
   page after removing it, `QMenu.addMenu` couldn't take a `QMenu` and passed `undefined` as a
   title, `QMessageBox.setDefaultButton` passed the wrapper rather than its native object, and
   `QDialog` never forwarded `finished` or `rejected`.
+- Fix: a tree, table or list item made in JavaScript was deleted when its wrapper was
+  garbage-collected, even after a view or a parent item took it. The view deletes it too (on
+  `clear()`, or when it's destroyed), so collecting the wrapper later crashed the process.
+  Now the wrapper lets go of an item once Qt owns it.
 
 The host doesn't depend on the patch. It detects the new bindings and keeps its workarounds
-for the bugs, so the package works on stock NodeGui, minus the textarea cursor and
-`QtTest`'s real input.
+for the bugs, so the package works on stock NodeGui. Without the patch, an app loses:
+
+- the caret position in a controlled `textarea`: it jumps to the start when the Model
+  rewrites the text;
+- memory for item wrappers: to avoid the crash above, the host keeps every `tree` and `table`
+  item's JavaScript wrapper, so they're never collected. The items themselves are freed, but
+  an app that rebuilds a large table often slowly grows;
+- `QtTest`'s real input: `click`, `type`, `pressEnter`, `choose` and `trigger` fall back to
+  Qt's API or the widget's signal, and `doubleClick`, `rightClick`, `hover`, `wheel`, `drop`,
+  `pressKey` and `shortcut` throw, saying they need the patch.
+
+To get the patch in your own app, copy `patches/@nodegui__nodegui.patch` into it, declare it
+under `patchedDependencies`, and build NodeGui's add-on from source, since the prebuilt one
+lacks the new bindings. The plan is to send the bindings and fixes upstream.
+
+## Building
+
+`pnpm build` compiles `src/` to `dist/`: JavaScript with declarations and source maps. The
+package exports `dist/`, because Node won't strip types from `.ts` files under
+`node_modules`. The repository's own examples and tests import `src/` directly and don't need
+a build. `pnpm pack` makes the tarball, which holds `dist/`, `src/` (for the source maps),
+the README and the license.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request. In the flake's dev shell it
+builds NodeGui's add-on with the patch (cached between runs), then runs `pnpm check`,
+`pnpm build` and `pnpm test`, with Qt offscreen.
 
 ## Layout
 
@@ -230,3 +271,4 @@ for the bugs, so the package works on stock NodeGui, minus the textarea cursor a
 - `src/testing/`: `QtPlay`, `QtTest`, `TestQtEvents`
 - `examples/notes`, `examples/gallery`, `examples/showcase`, `examples/counter`, `test/`
 - `flake.nix`: the dev shell and the patched `qode`
+- `tsconfig.build.json`: the `pnpm build` settings

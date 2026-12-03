@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # The flake's dev shell has Node, pnpm, CMake, nixpkgs' Qt 6 and qode.
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install dependencies
+        run: nix develop --command pnpm install --frozen-lockfile
+
+      # NodeGui's add-on, compiled with the patch against the flake's Qt. It
+      # changes only with NodeGui, the patch or the flake's Qt.
+      - name: Restore the NodeGui add-on
+        id: addon
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.pnpm/@nodegui+nodegui@*/node_modules/@nodegui/nodegui/build/Release/nodegui_core.node
+          key: nodegui-addon-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'flake.lock') }}
+
+      - name: Build the NodeGui add-on
+        if: steps.addon.outputs.cache-hit != 'true'
+        run: nix develop --command pnpm build:addon
+
+      - name: Typecheck
+        run: nix develop --command pnpm check
+
+      - name: Build
+        run: nix develop --command pnpm build
+
+      # vitest under qode, with Qt offscreen (vitest.config.ts sets it).
+      - name: Test
+        run: nix develop --command pnpm test

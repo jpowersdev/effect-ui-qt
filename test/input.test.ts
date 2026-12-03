@@ -1,5 +1,5 @@
 // Real input on real widgets, through the NodeGui patch's QWidget.simulate.
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QComboBox, QLabel, QLineEdit, QMenu, QPlainTextEdit } from "@nodegui/nodegui"
 import { Effect, Schema } from "effect"

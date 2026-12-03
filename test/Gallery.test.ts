@@ -1,5 +1,5 @@
 // The gallery example: every widget beyond the basics, and pointer events.
-import { Locator, TestHost } from "@effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import {
   QDateEdit,

@@ -1,8 +1,11 @@
-import { Head, UiSchema } from "@effect/ui"
+import { Component, Head, UiSchema } from "effect/ui"
 import { Option, Schema } from "effect"
 import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 // -- a child with its own state, kept while its tab is hidden ----------------
+//
+// The Showcase binds one Tally per tab with `children`, and its view places only
+// the active one: the other keeps its Model while it's out of the view.
 
 const TallyMessage = UiSchema.TaggedEnum({ Clicked: {} })
 
@@ -72,7 +75,11 @@ const section = (h: Qt.H<any>, title: string) =>
 export const Showcase = Qt.component({
   name: "Showcase",
   model: ShowcaseModel,
-  message: ShowcaseMessage
+  message: ShowcaseMessage,
+  children: () => ({
+    one: Component.child(Tally, { key: "one", props: { label: "one" } }),
+    two: Component.child(Tally, { key: "two", props: { label: "two" } })
+  })
 }).make({
   init: () => ({
     draft: "",
@@ -181,9 +188,7 @@ export const Showcase = Qt.component({
             .children("Tab one"),
           h.button.enabled(model.tab !== "two").on("clicked", M.ChoseTab({ tab: "two" })).children("Tab two")
         ),
-        model.tab === "one"
-          ? h.keepAlive((s) => Tally(s, { key: "one", props: { label: "one" } }))
-          : h.keepAlive((s) => Tally(s, { key: "two", props: { label: "two" } })),
+        model.tab === "one" ? h.children.one() : h.children.two(),
         h.view.style({ flex: 1 }),
         model.closeRefused && h.text.attr("id", "warning").wordWrap(true)
           .style({ color: Qt.palette("highlight"), marginBottom: 6 })

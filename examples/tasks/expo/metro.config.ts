@@ -8,7 +8,7 @@ const config = ExpoMetro.getDefaultConfig(app)
 const upstream = config.resolver?.resolveRequest
 
 // The shared logic lives outside this app, beside the Qt one. Its imports
-// (`@effect/ui`, `effect`) must come from this app's node_modules, as if it
+// (`effect`, including `effect/ui`) must come from this app's node_modules, as if it
 // sat in src/: otherwise the bundle holds a second copy of each, from the
 // repository's own node_modules. Set before `withEffectUi`, so a release
 // build's Vite pre-bundle resolves through it too.

@@ -13,7 +13,7 @@ const dir = new URL("./.hot/", import.meta.url)
 mkdirSync(dir, { recursive: true })
 let fixtures = 0
 const fixture = (label: string, model = "Schema.Number") => `
-import { UiSchema } from "@effect/ui"
+import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { Qt } from "../../src/index.ts"
 const Msg = UiSchema.TaggedEnum({ Clicked: {} })
