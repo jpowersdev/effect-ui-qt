@@ -60,6 +60,8 @@
     "effect": "^4.2.0"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "1.0.1",
+    "@changesets/cli": "3.0.3",
     "@effect/vitest": "4.2.0",
     "@nodegui/nodegui": "0.74.2",
     "@types/node": "^24.10.0",

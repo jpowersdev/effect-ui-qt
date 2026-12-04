@@ -272,6 +272,14 @@ the README and the license.
 builds NodeGui's add-on with the patch (cached between runs), then runs `pnpm check`,
 `pnpm build` and `pnpm test`, with Qt offscreen.
 
+## Releasing
+
+A change to the package comes with a changeset: run `pnpm changeset`, pick the bump, and
+describe the change for the changelog. On `main`, `.github/workflows/release.yml` gathers
+pending changesets into a "Version Packages" pull request. Merging it publishes the new
+version to npm from CI, through npm's trusted publishing (no npm token), then tags it and
+creates the GitHub release.
+
 ## Layout
 
 - `src/Qt.ts`: the vocabulary, `Qt.Style`, `Qt.palette`, `Qt.Host`
@@ -284,3 +292,4 @@ builds NodeGui's add-on with the patch (cached between runs), then runs `pnpm ch
 - `examples/notes`, `examples/gallery`, `examples/showcase`, `examples/counter`, `test/`
 - `flake.nix`: the dev shell and the patched `qode`
 - `tsconfig.build.json`: the `pnpm build` settings
+- `.changeset/`, `.github/workflows/`: releases and CI
