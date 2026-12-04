@@ -9,7 +9,7 @@ testing entry point.
 
 ## Status
 
-**Experimental, and not on npm yet.** Expect breaking changes.
+**Experimental.** It's on npm as `@jpowersdev/effect-ui-qt`, and breaking changes are likely.
 
 - It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
 - It has been run only on Linux: NixOS with KDE Plasma, and offscreen in tests. NodeGui
@@ -21,6 +21,18 @@ testing entry point.
   project that declares it.
 
 ![The notes example on KDE Plasma](docs/notes-plasma.png)
+
+## Install
+
+```sh
+npm install @jpowersdev/effect-ui-qt effect @nodegui/nodegui
+```
+
+NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop.
+Start an app with qode rather than node: `npx qode main.ts`. qode is Node 24, so it runs
+TypeScript files directly. An app gets stock NodeGui; see [The NodeGui patch](#the-nodegui-patch)
+for what that leaves out. The [vocabulary](#vocabulary) below has a whole component, and
+`QtHost.run` opens it in a window.
 
 ## Setup (NixOS)
 

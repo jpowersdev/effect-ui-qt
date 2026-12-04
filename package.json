@@ -1,10 +1,30 @@
 {
   "name": "@jpowersdev/effect-ui-qt",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Qt 6 (NodeGui) widget vocabulary and host for Effect UI (effect/ui)",
   "license": "MIT",
+  "author": "Jonathan Powers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jpowersdev/effect-ui-qt.git"
+  },
+  "homepage": "https://github.com/jpowersdev/effect-ui-qt#readme",
+  "bugs": {
+    "url": "https://github.com/jpowersdev/effect-ui-qt/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ui",
+    "qt",
+    "qt6",
+    "nodegui",
+    "desktop",
+    "gui"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -32,7 +52,8 @@
     "showcase": "$QODE examples/showcase/main.ts",
     "notes": "$QODE examples/notes/main.ts",
     "gallery": "$QODE examples/gallery/main.ts",
-    "tasks": "$QODE examples/tasks/qt/main.ts"
+    "tasks": "$QODE examples/tasks/qt/main.ts",
+    "prepack": "pnpm build"
   },
   "peerDependencies": {
     "@nodegui/nodegui": "^0.74.2",
