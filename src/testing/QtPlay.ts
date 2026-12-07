@@ -1,22 +1,66 @@
 /**
  * Interaction tests for Qt components on `effect/ui`'s `TestHost`: steps
  * that act as a user does (click, type, choose, slide, press keys and
- * shortcuts, close the window) and settle on their own. No Qt is loaded.
+ * shortcuts, close the window) and settle on their own. No Qt is loaded, so
+ * these tests run fast and need no window.
  *
- * **Example**
+ * `QtPlay` extends `effect/ui`'s `Play` with Qt's elements and events. It
+ * keeps Qt's focus for the test tree: a click or `focused(true)` moves it,
+ * sending `blur` to the element that had it, then `focus`. A key goes to the
+ * focused element's `keydown` (or its nearest ancestor's) first, then, unless
+ * a handler prevented it, to the window's `QtSubscription.onKeyPress`.
  *
- * ```ts
- * it.effect("adds a task", () =>
- *   Effect.gen(function*() {
- *     const play = yield* QtPlay.make(Tasks, {})
- *     yield* play.type("Write tests", Locator.tag("input"))
- *     yield* play.pressEnter()
- *     yield* play.expect(Locator.text("Write tests")).toExist()
- *   }).pipe(Effect.provide(TestHost.layer())))
+ * Widget behavior is not simulated: a `list` doesn't move its selection on
+ * arrow keys, and a `select` has no popup. Use `pick` or `choose` to change
+ * them, `Play`'s own `fire` for any other event, or `QtTest` to test the real
+ * widgets.
+ *
+ * Provide `TestHost.layer()` and the Layers the component needs. Provide
+ * `TestQtEvents.layer` too to fire window events from the test or to see and
+ * answer what Commands asked of the host; without it each play makes its own.
+ *
+ * **Example** (Adding a task with Enter)
+ *
+ * ```ts import.meta.vitest
+ * import { UiSchema } from "effect/ui"
+ * import { Locator, TestHost } from "effect/ui/testing"
+ * import { Qt } from "@jpowersdev/effect-ui-qt"
+ * import { QtPlay } from "@jpowersdev/effect-ui-qt/testing"
+ * import { Effect, Schema } from "effect"
+ *
+ * const Msg = UiSchema.TaggedEnum({ Edited: { value: Schema.String }, Added: {} })
+ *
+ * const Tasks = Qt.component({
+ *   name: "Tasks",
+ *   model: Schema.Struct({ draft: Schema.String, tasks: Schema.Array(Schema.String) }),
+ *   message: Msg
+ * }).make({
+ *   init: () => ({ draft: "", tasks: [] }),
+ *   update: {
+ *     Edited: ($, { value }) => $.evolve({ draft: value }),
+ *     Added: ($) => ({ draft: "", tasks: [...$.model.tasks, $.model.draft] })
+ *   },
+ *   view: (h, model) =>
+ *     h.view.children(
+ *       h.input.value(model.draft)
+ *         .on("input", ({ value }) => Msg.Edited({ value }))
+ *         .on("enter", Msg.Added()),
+ *       ...model.tasks.map((task) => h.text.children(task))
+ *     )
+ * })
+ *
+ * await Effect.gen(function*() {
+ *   const play = yield* QtPlay.make(Tasks, {})
+ *   yield* play.type("Write docs", Locator.tag("input"))
+ *   yield* play.pressEnter()
+ *   yield* play.expect(Locator.text("Write docs")).toExist()
+ *   yield* play.expect(Locator.tag("input")).toHaveValue("")
+ *   return play.root.model()?.tasks.length
+ * }).pipe(Effect.scoped, Effect.provide(TestHost.layer()), Effect.runPromise) // => 1
  * ```
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
@@ -35,58 +79,131 @@ import type * as QtHost from "../QtHost.ts"
 import * as QtSubscription from "../QtSubscription.ts"
 import * as TestQtEvents from "./TestQtEvents.ts"
 
-/** Matchers Qt widgets add to `play.expect(...)`. */
+/**
+ * Extends `Play`'s assertions with field values, checked state, selection and
+ * focus.
+ *
+ * **Details**
+ *
+ * Each matcher settles, then checks the one element the locator matches. It
+ * fails when the locator matches no element or several.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Expect extends Play.Expect {
-  /** An `input` or `textarea`'s text, or a `slider`'s value. */
+  /**
+   * Asserts the element's `value`: an `input` or `textarea`'s text, or a
+   * `slider`, `spinBox` or `dateInput`'s value, as the view set it or a step
+   * changed it.
+   */
   toHaveValue(value: string | number): Effect.Effect<void, Play.StepError>
+  /** Asserts that a `checkbox` or `radio` is checked, or isn't with `false`. */
   toBeChecked(checked?: boolean): Effect.Effect<void, Play.StepError>
+  /** Asserts the selected index of a `select`, `list` or `tabs`, `0` when none was set. */
   toHaveSelectedIndex(index: number): Effect.Effect<void, Play.StepError>
+  /** Asserts that the element has focus, or hasn't with `false`. */
   toBeFocused(focused?: boolean): Effect.Effect<void, Play.StepError>
 }
 
+/**
+ * The fields of a key that `pressKey` sends, besides its name.
+ *
+ * **Details**
+ *
+ * Each modifier and `repeat` defaults to `false`, and `text` to the key itself
+ * when it is a single character. `editable` defaults to whether an `input` or
+ * `textarea` has focus.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export type KeyDetails = Partial<Omit<Qt.KeyPayload, "key">>
 
+/**
+ * A `Play` cursor with Qt's interactions and matchers on `TestHost`.
+ *
+ * **Details**
+ *
+ * Each step settles, acts, then settles again, as `Play`'s steps do. A step
+ * throws when its locator matches no element or several, or when the element
+ * can't take the step, such as `choose` on anything but a `select`. A string
+ * target means `Locator.text(target)`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface QtPlay<Model, Msg, Events, Props = never> extends Play.Play<Model, Msg, Events, Props> {
-  /** Clicks a button (`clicked`) or toggles a checkbox (`change`), focusing it. */
+  /**
+   * Clicks an element, focusing it first if it can take focus. A `checkbox`
+   * or `radio` toggles and sends `change`, an `action` sends `triggered`, an
+   * element with only a `click` handler gets a left `click`, and anything
+   * else sends `clicked`.
+   */
   click(target: string | Locator.Locator): Effect.Effect<void, Play.StepError>
-  /** Types at the end of a field, the focused one by default, one `input` per character. */
+  /**
+   * Types `text` at the end of a field, one `input` per character, settling
+   * after each. Types into the focused field unless `target` names one, which
+   * it focuses. Throws when nothing has focus or the field isn't an `input`
+   * or `textarea`.
+   */
   type(text: string, target?: Locator.Locator): Effect.Effect<void, Play.StepError>
-  /** Replaces a field's text in one `input`, as a paste over a selection does. */
+  /** Replaces a field's text with one `input`, as a paste over a selection does. */
   fill(target: Locator.Locator, text: string): Effect.Effect<void, Play.StepError>
-  /** Return in the focused `input` (`enter`). */
+  /** Presses Return in the focused `input`, which sends its `enter`. */
   pressEnter(): Effect.Effect<void, Play.StepError>
   /**
-   * A key: `keydown` on the innermost element with a handler from the focused
-   * one up, then, unless prevented, the window's `QtSubscription.onKeyPress`.
+   * Presses `key`, named as `QtKeyboard` names keys, such as `"a"`,
+   * `"escape"` or `"f5"`. Sends `keydown` to the innermost element with a
+   * handler, from the focused one up, then, unless a handler prevented it, to
+   * the window's `QtSubscription.onKeyPress`. A character typed into a field
+   * stops at the field.
    */
   pressKey(key: string, details?: KeyDetails): Effect.Effect<void, Play.StepError>
-  /** Activates a `QtSubscription.shortcuts` key sequence such as `"Ctrl+Q"`. */
+  /**
+   * Activates a `QtSubscription.shortcuts` key sequence such as `"Ctrl+Q"`.
+   * As in Qt, a sequence two shortcuts listen for activates neither.
+   */
   shortcut(keys: string): Effect.Effect<void, Play.StepError>
-  /** Chooses a `select` item (`change`). */
+  /** Chooses the item at `index` in a `select`, which sends `change`. Throws when `index` is out of range. */
   choose(target: Locator.Locator, index: number): Effect.Effect<void, Play.StepError>
-  /** Moves a `slider` or sets a `spinBox` (`change`). */
+  /** Moves a `slider` or sets a `spinBox` to `value`, which sends `change`. */
   slide(target: Locator.Locator, value: number): Effect.Effect<void, Play.StepError>
-  /** Sets a `dateInput` (`change`), as `"YYYY-MM-DD"`. */
+  /** Sets a `dateInput` to `value`, as `"YYYY-MM-DD"`, which sends `change`. */
   setDate(target: Locator.Locator, value: string): Effect.Effect<void, Play.StepError>
   /**
-   * Selects a `list` item or `tabs` page by index, a `table` row, or a `tree`
-   * node by id (`change`).
+   * Selects a `list` item or `tabs` page by index, a `table` row by index, or
+   * a `tree` node by id, which sends `change`.
    */
   pick(target: Locator.Locator, at: number | string): Effect.Effect<void, Play.StepError>
-  /** Activates (double-click, Enter) a `list` item, `table` row or `tree` node (`activate`). */
+  /**
+   * Activates a `list` item, `table` row or `tree` node, as a double-click or
+   * Enter does, which sends `activate`.
+   */
   activate(target: Locator.Locator, at: number | string): Effect.Effect<void, Play.StepError>
-  /** Clicks a menu `action`, by its exact label (the first such) or a locator (`triggered`). */
+  /**
+   * Clicks a menu `action`, which sends `triggered` and toggles a checkable
+   * one. A string names the first action labelled exactly that.
+   */
   trigger(target: string | Locator.Locator): Effect.Effect<void, Play.StepError>
-  /** Drops files or text on an element (`dragenter`, then `drop`). */
+  /**
+   * Drops files or text on an element: sends `dragenter`, settling if a
+   * handler took it, then `drop`.
+   */
   drop(
     target: Locator.Locator,
     data: { readonly paths?: ReadonlyArray<string>; readonly text?: string }
   ): Effect.Effect<void, Play.StepError>
-  /** Asks a `window` element to close (its `close`). */
+  /** Closes a `window` element as its close button does, which sends its `close`. */
   closeWindow(target: Locator.Locator): Effect.Effect<void, Play.StepError>
-  /** The user asks to close the window (`QtSubscription.onCloseRequested`). */
+  /** Asks to close the main window, as its close button does, through `QtSubscription.onCloseRequested`. */
   requestClose(): Effect.Effect<void, Play.StepError>
+  /** Resizes the main window, which the window's `resize` listeners hear. */
   resize(width: number, height: number): Effect.Effect<void, Play.StepError>
+  /** Asserts on the elements `locator` matches, once the tree has settled. */
   expect(locator: Locator.Locator): Expect
 }
 
@@ -441,7 +558,22 @@ const start = (start: Play.Start, caller: Function) =>
     })
   })
 
-/** Mounts `component` on the `TestHost` for a play. */
+/**
+ * Mounts `component` on `TestHost` with `props`, settles, and returns a
+ * {@link QtPlay} cursor over it, for the life of the current Scope.
+ *
+ * **Details**
+ *
+ * It takes what `Play.make` takes and runs the same end check when the scope
+ * closes. It provides the window's events and `Qt.Host` itself, reusing
+ * `TestQtEvents.layer`'s when the test provides it, so the test can fire
+ * window events and answer dialogs.
+ *
+ * @see {@link fromCase} to start from a `Case`.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const make = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtHost.QtRoot<V>,
   props: Component.PropsInput<Props, never, RP>
@@ -451,7 +583,15 @@ export const make = <Name extends string, Props, Model, Msg, Events, R, V extend
   Exclude<R | RP, Qt.Host> | TestHost.TestHost | Scope.Scope
 > => start({ component, props }, make) as any
 
-/** Starts a play from a `Case`. */
+/**
+ * Mounts a `Case` on `TestHost`, sends its messages, settles, and returns a
+ * {@link QtPlay} cursor over it, as `Play.fromCase` does.
+ *
+ * @see {@link make} to mount a component with props.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const fromCase = <C extends Case.AnyComponent, R>(
   c: Case.Case<C, R>
 ): Effect.Effect<

@@ -12,8 +12,12 @@
  *
  * Needs qode. For logic, prefer `QtPlay` on `TestHost`, which needs no Qt.
  *
+ * Provide an app's Layers (a Query's implementation, `RouterStack.layer`)
+ * around the whole test, not to `mount` alone: a Layer provided to `mount`
+ * closes when `mount` returns.
+ *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
@@ -51,30 +55,63 @@ import type * as Qt from "../Qt.ts"
 import * as QtHost from "../QtHost.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
 
-/** A widget by its text (label, button, checkbox, field) or `#id` (`.attr("id", …)`). */
+/**
+ * Names a widget for a {@link MountedApp} step: the widget itself, its text
+ * (a label, button, checkbox, radio, field, select's current item or group
+ * box title), or `#id` for an element given `.attr("id", …)`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export type Target = string | QWidget
 
+/**
+ * Handle to a component mounted on real Qt widgets by {@link mount}, for
+ * driving input and reading what Qt shows.
+ *
+ * **Details**
+ *
+ * Each step acts, then settles: it lets Effect, the renderer and Qt's layout
+ * finish before the test moves on. A step throws when its target names no
+ * widget or several, or a widget that can't take the step.
+ *
+ * **Gotchas**
+ *
+ * `doubleClick`, `rightClick`, `hover`, `wheel`, `drop`, `pressKey` and
+ * `shortcut` need the repository's NodeGui patch (`QWidget.simulate`) and
+ * throw without it. On stock NodeGui, `click`, `type`, `pressEnter`, `choose`
+ * and `trigger` act through Qt's API or raise the widget's signal instead of
+ * sending real input.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface MountedApp<out Model, in Msg, in Props = never> {
+  /** The mounted root, for its `model()` and the rest of `Renderer.Root`. */
   readonly root: Renderer.Root<Model, Msg, Props>
+  /** The main window the component is mounted in. */
   readonly window: QMainWindow
   /** Each `Head.title` the window took, in order. */
   readonly titles: ReadonlyArray<string>
   /** Lets Effect, the renderer and Qt's layout finish. */
   readonly settle: Effect.Effect<void>
-  /** Every live widget the app made, in creation order, in any window. */
+  /** Returns every live widget the app made, in creation order, in any window. */
   readonly widgets: () => ReadonlyArray<QWidget>
-  /** The one widget `target` names, preferring visible ones. Throws when none or several match. */
+  /** Returns the one widget `target` names, preferring visible ones. Throws when none or several match. */
   readonly find: (target: Target) => QWidget
-  /** The main window's visible texts, top to bottom then left to right, as Qt laid them out. */
+  /** Returns the main window's visible texts, top to bottom then left to right, as Qt laid them out. */
   readonly texts: () => ReadonlyArray<string>
-  /** `windows` the app opened with `h.window`, still open or not. */
+  /** Returns the windows the app opened with `h.window`, still open or not. */
   readonly windows: () => ReadonlyArray<QMainWindow>
   /** Clicks a widget with the left button (a button, checkbox or radio, or any widget with `click`). */
   readonly click: (target: Target) => Effect.Effect<void>
+  /** Double-clicks a widget with the left button. */
   readonly doubleClick: (target: Target) => Effect.Effect<void>
   /** Asks for a widget's context menu, as a right-click does. */
   readonly rightClick: (target: Target) => Effect.Effect<void>
-  /** Moves the pointer into (`true`) or out of a widget. */
+  /** Moves the pointer into a widget, or out of it with `false`. */
   readonly hover: (target: Target, inside?: boolean) => Effect.Effect<void>
   /** Turns the wheel over a widget, in notches; positive is away from the user. */
   readonly wheel: (target: Target, deltaY: number, deltaX?: number) => Effect.Effect<void>
@@ -83,11 +120,11 @@ export interface MountedApp<out Model, in Msg, in Props = never> {
     target: Target,
     data: { readonly paths?: ReadonlyArray<string>; readonly text?: string }
   ) => Effect.Effect<void>
-  /** Types text into a field, key by key. */
+  /** Focuses a field (an `input` or `textarea`) and types text into it, key by key. */
   readonly type: (target: Target, text: string) => Effect.Effect<void>
-  /** Return in an `input`. */
+  /** Presses Return in an `input`. */
   readonly pressEnter: (target: Target) => Effect.Effect<void>
-  /** Presses a key (`"escape"`, `"a"`, `"f5"`) on a widget. */
+  /** Focuses a widget and presses a key (`"escape"`, `"a"`, `"f5"`) on it. */
   readonly pressKey: (
     target: Target,
     key: string,
@@ -107,19 +144,35 @@ export interface MountedApp<out Model, in Msg, in Props = never> {
   readonly setDate: (target: Target, value: string) => Effect.Effect<void>
   /** Triggers the menu action labelled `text`, as clicking it in its menu does. */
   readonly trigger: (text: string) => Effect.Effect<void>
-  /** The dialog a Command has open, if any. */
+  /** Returns the dialog a Command has open, if any. */
   readonly dialog: () => QDialog | undefined
   /** Clicks a button, by index, in the open message box. */
   readonly answerMessageBox: (button: number) => Effect.Effect<void>
   /** Cancels the open dialog. */
   readonly cancelDialog: Effect.Effect<void>
-  /** Closes a window as its close button does (the main one by default). True when it stayed open. */
+  /**
+   * Closes a window as its close button does, the main one by default.
+   * Succeeds with `true` when the window stayed open.
+   */
   readonly requestClose: (window?: QMainWindow) => Effect.Effect<boolean>
+  /** Resizes the main window. */
   readonly resize: (width: number, height: number) => Effect.Effect<void>
-  /** Saves a picture of the window's content. */
+  /** Saves a picture of the main window's content to `path`. */
   readonly grab: (path: string) => void
 }
 
+/**
+ * Options for {@link mount}'s window: its title, size and application-wide
+ * stylesheet. The window is 480 by 320 unless set.
+ *
+ * **Gotchas**
+ *
+ * `mount` doesn't call `onOpen`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface TestOptions extends QtHost.WindowOptions {}
 
 const textOf = (widget: QWidget): string | undefined =>
@@ -167,7 +220,56 @@ const turn = Effect.andThen(
 // QAbstractItemView::MatchFlag: MatchExactly | MatchRecursive.
 const MatchExactlyRecursive = 64
 
-/** Mounts `component` in a window for the life of the Scope. */
+/**
+ * Mounts `component` with `props` in a window of real Qt widgets for the life
+ * of the current Scope, settles, and returns a {@link MountedApp} for driving
+ * input and reading what Qt shows.
+ *
+ * **When to use**
+ *
+ * Use when what matters is what Qt does with the view: layout, focus, a
+ * controlled field putting back an edit, real dialogs and menus.
+ *
+ * **Gotchas**
+ *
+ * - Runs only under qode. Set `QT_QPA_PLATFORM=offscreen` to keep the window
+ *   off the desktop.
+ * - A Layer provided to `mount` alone closes when `mount` returns. Provide the
+ *   app's Layers around the whole test.
+ *
+ * **Example** (Clicking a real button)
+ *
+ * ```ts import.meta.vitest
+ * import { UiSchema } from "effect/ui"
+ * import { Qt } from "@jpowersdev/effect-ui-qt"
+ * import { QtTest } from "@jpowersdev/effect-ui-qt/testing"
+ * import { Effect, Schema } from "effect"
+ *
+ * const Msg = UiSchema.TaggedEnum({ Incremented: {} })
+ *
+ * const Counter = Qt.component({ name: "Counter", model: Schema.Number, message: Msg }).make({
+ *   init: () => 0,
+ *   update: { Incremented: ($) => $.model + 1 },
+ *   view: (h, count) =>
+ *     h.view.children(
+ *       h.text.children(`Clicked ${count} times`),
+ *       h.button.on("clicked", Msg.Incremented()).children("Add one")
+ *     )
+ * })
+ *
+ * await Effect.gen(function*() {
+ *   const app = yield* QtTest.mount(Counter, {})
+ *   yield* app.click("Add one")
+ *   yield* app.click("Add one")
+ *   return app.texts()
+ * }).pipe(Effect.scoped, Effect.runPromise) // => ["Clicked 2 times", "Add one"]
+ * ```
+ *
+ * @see `QtPlay.make` to test the same component on `TestHost`, without Qt.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const mount = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtHost.QtRoot<V>,
   props: Component.PropsInput<Props, never, RP>,

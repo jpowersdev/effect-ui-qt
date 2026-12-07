@@ -16,6 +16,7 @@
     "noEmit": true
   },
   "include": ["src", "examples", "scripts", "test", "vitest.config.ts"],
-  // These apps have their own dependencies and tsconfig.
-  "exclude": ["examples/tasks/expo", "examples/desktop"]
+  // These apps have their own dependencies and tsconfig. scripts/jsdocs is
+  // Effect's checker, kept as Effect wrote it.
+  "exclude": ["examples/tasks/expo", "examples/desktop", "scripts/jsdocs"]
 }

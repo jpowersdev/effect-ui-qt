@@ -36,9 +36,15 @@ jobs:
       - name: Typecheck
         run: nix develop --command pnpm check
 
+      # Effect's JSDoc checker: every public export follows the guidance in
+      # .agents/skills/jsdocs.
+      - name: Check JSDoc
+        run: nix develop --command pnpm jsdocs --check
+
       - name: Build
         run: nix develop --command pnpm build
 
-      # vitest under qode, with Qt offscreen (vitest.config.ts sets it).
+      # vitest under qode, with Qt offscreen (vitest.config.ts sets it). It also
+      # runs the examples in src/'s JSDoc.
       - name: Test
         run: nix develop --command pnpm test

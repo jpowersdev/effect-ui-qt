@@ -4,11 +4,13 @@
  * FlexLayout, keeps controlled widgets in step with the Model, bridges window
  * events to `QtSubscription`, and owns the window's lifecycle.
  *
- * What each tag is lives in `internal/kinds.ts`; this module places nodes,
- * applies styles and props, and routes events.
+ * Most apps need only {@link run}. {@link layer} provides the same window as a
+ * Layer to mount into yourself, and {@link makeHost}, {@link openWindow} and
+ * {@link windowServices} are the pieces both are built from, such as for a
+ * test harness.
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
@@ -120,9 +122,15 @@ interface Styled {
 // Renderer.Host
 // ---------------------------------------------------------------------------
 
-/** Options for {@link makeHost}. */
+/**
+ * Options accepted by {@link makeHost}.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface MakeHostOptions {
-  /** Receives `Head.title`. */
+  /** Receives the mount's `Head.title` each time it changes. */
   readonly onTitle?: ((title: string) => void) | undefined
   /** The window the tree mounts into, which takes a `menuBar` outside any `window` element. */
   readonly window?: QMainWindow | undefined
@@ -133,8 +141,24 @@ export interface MakeHostOptions {
 }
 
 /**
- * Builds a `Renderer.Host` over NodeGui widgets. `QT_HOST_TRACE=1` logs the
- * structural calls the renderer makes.
+ * Builds a `Renderer.Host` over NodeGui widgets.
+ *
+ * **When to use**
+ *
+ * Use to mount into a window you open yourself, as `QtTest` does, together
+ * with {@link openWindow} and {@link windowServices}.
+ *
+ * **Details**
+ *
+ * The host keeps the node tree itself and lays widgets out with NodeGui's
+ * FlexLayout. It implements the optional `unmounting`, `hot` and
+ * `removeChildren` hooks. With the `QT_HOST_TRACE` environment variable set,
+ * it logs each `insertBefore` and `remove` call the renderer makes to stderr.
+ *
+ * @see {@link layer} and {@link run}, which build a host for a window they open.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
  */
 export const makeHost = (options?: MakeHostOptions | undefined): Renderer.Host<HostNode> => {
   const host = makeUntracedHost(options)
@@ -877,20 +901,46 @@ const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
 // Window: Qt.Host and GlobalEvents
 // ---------------------------------------------------------------------------
 
-/** Options for the window {@link run} and {@link layer} open. */
+/**
+ * Options for the window {@link run}, {@link layer} and {@link openWindow}
+ * open.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface WindowOptions {
+  /** The window's title, until the mount's `Head.title` sets one. */
   readonly title?: string | undefined
+  /**
+   * The window's initial width in pixels.
+   *
+   * @default 480
+   */
   readonly width?: number | undefined
+  /**
+   * The window's initial height in pixels.
+   *
+   * @default 320
+   */
   readonly height?: number | undefined
-  /** An application-wide Qt stylesheet. */
+  /** An application-wide Qt stylesheet, set on the `QApplication` rather than the window. */
   readonly styleSheet?: string | undefined
-  /** Called once the window is shown, such as to drive it from a script. */
+  /** Called once the window is shown, such as to drive it from a script. {@link openWindow} ignores it. */
   readonly onOpen?: ((window: QMainWindow) => void) | undefined
 }
 
-/** An open window, with the widget its tree mounts into. */
+/**
+ * An open window, with the widget its tree mounts into.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Window {
+  /** The Qt window. */
   readonly window: QMainWindow
+  /** The window's central widget, the container to mount a tree into. */
   readonly root: QWidget
   /** Completes when the window closed or `QtCommand.quit()` ran. */
   readonly closed: Deferred.Deferred<void>
@@ -911,9 +961,25 @@ const clipboardMode = (mode: Qt.ClipboardMode): QClipboardMode =>
 const quitting = new WeakSet<QMainWindow>()
 
 /**
- * Opens a window (not yet shown) for the life of the Scope. Its `closed`
- * completes when the user closes it, unless a
- * `QtSubscription.onCloseRequested` refuses, or `QtCommand.quit()` runs.
+ * Opens a window, not yet shown, for the life of the Scope.
+ *
+ * **Details**
+ *
+ * {@link windowServices} completes its `closed` when the user closes the
+ * window, unless a `QtSubscription.onCloseRequested` refuses, or when
+ * `QtCommand.quit()` runs. Closing the Scope closes the window without offering
+ * the close for veto.
+ *
+ * **Gotchas**
+ *
+ * - The window isn't shown: call `window.show()` once its tree is mounted.
+ * - `styleSheet` is set on the whole application and stays after the window
+ *   closes.
+ *
+ * @see {@link windowServices} for the services that drive the window.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
  */
 export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<Window, never, Scope.Scope> =>
   Effect.acquireRelease(
@@ -938,14 +1004,33 @@ export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<W
   )
 
 /**
- * `Qt.Host` for an open window, with its `QtSubscription.GlobalEvents` (a
- * Reference, so it doesn't show in the type).
+ * Options accepted by {@link windowServices}.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
  */
 export interface WindowServicesOptions {
   /** Hears each dialog a Command opens, such as for a test to answer it. */
   readonly onDialog?: Dialogs.OnDialog | undefined
 }
 
+/**
+ * Returns the `Qt.Host` for an open window, with its
+ * `QtSubscription.GlobalEvents`.
+ *
+ * **Details**
+ *
+ * It listens to the window's close, key, resize and activation events for
+ * `QtSubscription`, completes the window's `closed` when it closes or
+ * `QtCommand.quit()` runs, and opens dialogs over the window the user is in.
+ * `GlobalEvents` is a Reference, so it doesn't show in the type.
+ *
+ * @see {@link openWindow} for the window it serves.
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const windowServices = (
   { closed, root, window }: Window,
   options?: WindowServicesOptions | undefined
@@ -1045,12 +1130,56 @@ export const windowServices = (
   }).pipe(Context.add(QtSubscription.GlobalEvents, events))
 }
 
-/** The window {@link layer} opened, to mount into with `Renderer.mount(…, root)`. */
+/**
+ * Service holding the window {@link layer} opened, to mount into with
+ * `Renderer.mount(…, root)`.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
 export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui-qt/QtHost/Root") {}
 
 /**
- * Opens and shows a window for the life of the Layer and provides the
- * Renderer, `Qt.Host`, `QtSubscription.GlobalEvents` and {@link Root} for it.
+ * Layer that opens and shows a window for its lifetime, providing
+ * `Renderer.Renderer`, `Qt.Host`, `QtSubscription.GlobalEvents` and
+ * {@link Root} for it.
+ *
+ * **When to use**
+ *
+ * Use when the app mounts its root itself rather than through {@link run}, such
+ * as to keep the `Renderer.Root` it returns.
+ *
+ * **Gotchas**
+ *
+ * - The window is shown before anything mounts, so it can appear empty at
+ *   first.
+ * - Releasing the Layer closes the window but, unlike {@link run}, doesn't
+ *   quit the Qt application.
+ *
+ * **Example** (Mounting into the window yourself)
+ *
+ * ```ts
+ * import { Deferred, Effect } from "effect"
+ * import { Renderer } from "effect/ui"
+ * import { QtHost } from "@jpowersdev/effect-ui-qt"
+ * import { Counter } from "./Counter.ts"
+ *
+ * Effect.gen(function*() {
+ *   const { closed, root } = yield* QtHost.Root
+ *   yield* Renderer.mount(Counter, {}, root)
+ *   yield* Deferred.await(closed)
+ * }).pipe(
+ *   Effect.scoped,
+ *   Effect.provide(QtHost.layer({ title: "Counter", width: 320, height: 140 })),
+ *   Effect.runFork
+ * )
+ * ```
+ *
+ * @see {@link run} to open the window, mount and wait in one call.
+ * @stability experimental
+ * @category layers
+ * @since 0.1.0
  */
 export const layer = (
   options?: WindowOptions | undefined
@@ -1072,21 +1201,76 @@ export const layer = (
 // Mounting
 // ---------------------------------------------------------------------------
 
+/**
+ * Options accepted by {@link run}.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface MountOptions<V extends View.Elements, RF = never, Events = unknown> {
+  /** Receives the root's events in emission order, as for `Renderer.mount`. */
   readonly onEmit?: ((event: Events) => void) | undefined
+  /** Draws the root's view when it fails, as for `Renderer.mount`. */
   readonly fallback?:
     | ((failure: AsyncResult.Failure<never, unknown>, h: View.WithTags<never, {}, V>) => View.Content<never, RF>)
     | undefined
+  /** The window to open. */
   readonly window?: WindowOptions | undefined
 }
 
-/** Passes when a root component renders Qt elements or is host-neutral. */
+/**
+ * Passes when a root component renders Qt elements or is host-neutral, and
+ * otherwise names the host its vocabulary requires.
+ *
+ * @stability experimental
+ * @category utility types
+ * @since 0.1.0
+ */
 export type QtRoot<V> = [Renderer.HostOf<V>] extends [Qt.Host] ? unknown
   : { readonly "QtHost.run shows Qt elements. This root's vocabulary needs": Renderer.HostOf<V> }
 
 /**
- * Opens a window, mounts `component` into it and runs until the window
- * closes or `QtCommand.quit()` runs, then closes the Scope and quits Qt.
+ * Runs a Qt application: opens a window, mounts `component` into it and runs
+ * until the window closes or `QtCommand.quit()` runs, then closes the Scope and
+ * quits Qt.
+ *
+ * **Details**
+ *
+ * The window is shown once the first render is in, so it never opens empty.
+ * The root's requirements other than `Qt.Host` are left to provide, such as
+ * `QtHot.layer` in development.
+ *
+ * **Gotchas**
+ *
+ * Start the app with `qode`, not `node`: qode runs Qt's event loop.
+ *
+ * **Example** (Running a counter)
+ *
+ * ```ts
+ * import { Effect, Schema } from "effect"
+ * import { UiSchema } from "effect/ui"
+ * import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
+ *
+ * const Msg = UiSchema.TaggedEnum({ Incremented: {}, Quit: {} })
+ *
+ * const Counter = Qt.component({ name: "Counter", model: Schema.Number, message: Msg }).make({
+ *   init: () => 0,
+ *   update: {
+ *     Incremented: ($) => $.model + 1,
+ *     Quit: ($) => $.run(QtCommand.quit())
+ *   },
+ *   subscriptions: () => [QtSubscription.shortcuts([{ keys: "Ctrl+Q", message: Msg.Quit() }])],
+ *   view: (h, count) => h.button.on("clicked", Msg.Incremented()).children(`Clicked ${count} times`)
+ * })
+ *
+ * QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } }).pipe(Effect.runFork)
+ * ```
+ *
+ * @see {@link layer} to mount into the window yourself.
+ * @stability experimental
+ * @category running
+ * @since 0.1.0
  */
 export const run = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RF = never, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtRoot<V>,
