@@ -2,8 +2,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
 import { Effect, type Scope } from "effect"
-import { mkdirSync, writeFileSync } from "node:fs"
-import { pathToFileURL } from "node:url"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
 
@@ -16,7 +16,8 @@ const fixture = (label: string, model = "Schema.Number") => `
 import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { Qt } from "../../src/index.ts"
-const Msg = UiSchema.TaggedEnum({ Clicked: {} })
+export const Msg = UiSchema.TaggedEnum({ Clicked: {} })
+export const LABELS = [${JSON.stringify(label)}]
 export const Hot = Qt.component({ name: "Hot", model: ${model}, message: Msg }).make({
   init: () => 0 as any,
   update: { Clicked: ($) => ($.model as number) + 1 },
@@ -55,6 +56,16 @@ describe("hot", () => {
       assert.strictEqual(label(app), "after 3")
     }))
 
+  it.effect("asks for a restart when the module exports no components", () =>
+    Effect.gen(function*() {
+      const url = new URL(`Plain${++fixtures}.ts`, dir)
+      writeFileSync(url, "export const SIZES = [1]\n")
+      yield* mountHot(writeFixture(fixture("before")))
+      yield* Effect.promise(() => import(url.href))
+      writeFileSync(url, "export const SIZES = [2]\n")
+      assert.strictEqual(yield* Effect.promise(() => QtHot.reload(url)), "restart")
+    }))
+
   it.effect("asks for a restart when the state no longer fits", () =>
     Effect.gen(function*() {
       const url = writeFixture(fixture("before"))
@@ -77,6 +88,32 @@ describe("hot", () => {
       assert.strictEqual(yield* Effect.promise(() => reloaded), "swapped")
       yield* app.settle
       assert.strictEqual(label(app), "watched 0")
+    }))
+
+  it.effect("ignores temporary files and files gone before the reload", () =>
+    Effect.gen(function*() {
+      const url = writeFixture(fixture("before"))
+      yield* mountHot(url)
+      const heard: Array<string> = []
+      let resolve!: () => void
+      const reloaded = new Promise<void>((r) => resolve = r)
+      yield* QtHot.watch([dir], {
+        onReload: (file) => {
+          heard.push(file)
+          if (file === fileURLToPath(url)) resolve()
+        }
+      })
+      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 50)))
+      // A tool's temporary copy, and a file deleted before the watcher settles.
+      writeFileSync(new URL(".!123!Hot.ts", dir), fixture("temporary"))
+      const gone = new URL(`Gone${++fixtures}.ts`, dir)
+      writeFileSync(gone, fixture("gone"))
+      rmSync(gone)
+      writeFileSync(url, fixture("watched"))
+      yield* Effect.promise(() => reloaded)
+      // Past the debounce of anything else that changed.
+      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 150)))
+      assert.deepStrictEqual(heard, [fileURLToPath(url)])
     }))
 })
 

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The flake's dev shell has Node, pnpm, CMake, nixpkgs' Qt 6 and qode.
       - uses: cachix/install-nix-action@v31
@@ -24,7 +24,7 @@ jobs:
       # changes only with NodeGui, the patch or the flake's Qt.
       - name: Restore the NodeGui add-on
         id: addon
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.pnpm/@nodegui+nodegui@*/node_modules/@nodegui/nodegui/build/Release/nodegui_core.node
           key: nodegui-addon-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'flake.lock') }}
