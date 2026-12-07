@@ -3,6 +3,8 @@
 A small task list whose logic is written once and shown by two hosts: Qt on the desktop, and
 React Native (through Expo) on Android.
 
+![The tasks app on the Qt desktop and on Android](../../docs/one-app-two-hosts.png)
+
 ```
 shared/Tasks.ts        the Model, messages and update: no host import
 qt/TasksQt.ts          the Qt view, plus a menu bar and a confirmation dialog
@@ -49,10 +51,10 @@ cd examples/tasks/expo
 pnpm install --ignore-workspace
 
 # Once: an emulator device, then start it.
-ANDROID_SDK_ROOT=$ANDROID_EMULATOR_SDK \
+ANDROID_HOME=$ANDROID_EMULATOR_SDK ANDROID_SDK_ROOT=$ANDROID_EMULATOR_SDK \
   $ANDROID_EMULATOR_SDK/cmdline-tools/*/bin/avdmanager create avd -n effect-ui-tasks \
   -k "system-images;android-36;google_apis;x86_64" -d pixel_7
-ANDROID_SDK_ROOT=$ANDROID_EMULATOR_SDK QT_QPA_PLATFORM=xcb \
+ANDROID_HOME=$ANDROID_EMULATOR_SDK ANDROID_SDK_ROOT=$ANDROID_EMULATOR_SDK QT_QPA_PLATFORM=xcb \
   $ANDROID_EMULATOR_SDK/emulator/emulator -avd effect-ui-tasks -gpu swiftshader_indirect &
 
 npx expo run:android --no-bundler   # builds and installs the development client
@@ -63,6 +65,8 @@ adb shell am start -a android.intent.action.VIEW \
 ```
 
 Any free port works in place of 8082. Edits to `src/` or `../shared/` reload on the device.
+The emulator commands set `ANDROID_HOME` to the SDK that holds the system image; the shell's
+own `ANDROID_HOME` is the build SDK, which has none.
 
 `pnpm bundle` bundles for Android without the SDK, and `pnpm check` typechecks the app with
 the shared logic.

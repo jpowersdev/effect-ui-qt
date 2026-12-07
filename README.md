@@ -1,78 +1,100 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center"><img src="assets/icon.svg" width="72" height="72" alt=""></p>
 
-# effect-ui-qt
+<h1 align="center">effect-ui-qt</h1>
 
-A Qt 6 host for [Effect UI](https://ui.effect.website/) on Linux desktops, built on
-[NodeGui](https://nodegui.org/) (Qt Widgets with Yoga flexbox, run by NodeGui's Node fork, qode).
-It follows `@effect/ui-opentui`'s layout: a vocabulary, a host, Commands, Subscriptions and a
-testing entry point.
+<p align="center">
+  Native Qt 6 desktop apps with <a href="https://ui.effect.website/">Effect UI</a>.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@jpowersdev/effect-ui-qt"><img src="https://img.shields.io/npm/v/@jpowersdev/effect-ui-qt?color=2563eb" alt="npm"></a>
+  <a href="https://github.com/jpowersdev/effect-ui-qt/actions/workflows/ci.yml"><img src="https://github.com/jpowersdev/effect-ui-qt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jpowersdev/effect-ui-qt?color=2563eb" alt="MIT license"></a>
+</p>
+
+An Effect UI component is a Model, messages, an update and a view. A host decides what the
+view becomes: the DOM, a terminal, React Native. This package is a host for the desktop: the
+view becomes real Qt Widgets, through [NodeGui](https://nodegui.org/).
+
+![The same tasks component on the Qt desktop and on Android](docs/one-app-two-hosts.png)
+
+## Highlights
+
+- **Real widgets.** Buttons, fields, lists, tables, trees, tabs, menus, dialogs, tray icons and
+  extra windows are Qt's own. Layout is flexbox (Yoga), and styles follow the system palette.
+- **Logic shared across hosts.** The [tasks example](examples/tasks) runs one Model and update
+  on Qt and on Android (`@effect/ui-native` through Expo). Each host writes only its view.
+- **Desktop Commands and Subscriptions.** File and message dialogs, the clipboard, focus and
+  scrolling; shortcuts, close requests, key presses and window resizes.
+- **Tests two ways.** `QtPlay` drives a component on Effect UI's `TestHost`, with no Qt.
+  `QtTest` mounts it on real widgets offscreen, then clicks, types and picks as a user does.
+- **Hot reload.** Edit a component while its window is open, and it keeps its state.
 
 ## Status
 
-**Experimental.** It's on npm as `@jpowersdev/effect-ui-qt`, and breaking changes are likely.
+**Experimental.** Expect breaking changes between minor versions.
 
 - It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
-- It has been run only on Linux: NixOS with KDE Plasma, and offscreen in tests. NodeGui
-  supports macOS and Windows too, but nothing here has been tried on them.
-- The dev setup is a Nix flake. Elsewhere, NodeGui's own install scripts download Qt and
-  qode, but the scripts here assume the flake's shell.
+- It has been run on Linux: NixOS with KDE Plasma, and offscreen in CI. NodeGui supports
+  macOS and Windows too, but nothing here has been tried on them yet.
 - This repository patches NodeGui (see [The NodeGui patch](#the-nodegui-patch)). An app that
-  depends on this package gets stock NodeGui, because pnpm applies a patch only in the
-  project that declares it.
+  installs the package gets stock NodeGui, which works with a few limits.
 
-![The notes example on KDE Plasma](docs/notes-plasma.png)
-
-## Install
+## Quick start
 
 ```sh
 npm install @jpowersdev/effect-ui-qt effect @nodegui/nodegui
 ```
 
-NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop.
-Start an app with qode rather than node: `npx qode main.ts`. qode is Node 24, so it runs
-TypeScript files directly. An app gets stock NodeGui; see [The NodeGui patch](#the-nodegui-patch)
-for what that leaves out. The [vocabulary](#vocabulary) below has a whole component, and
-`QtHost.run` opens it in a window.
-
-## Setup (NixOS)
-
-```sh
-nix develop          # or direnv: `use flake`
-pnpm install
-pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
-pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
-pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
-pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
-pnpm example         # the small counter
-pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
-```
-
-The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
-`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
-NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
-`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
-`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
-`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
-
-## Vocabulary
-
 ```ts
+// main.ts
+import { Effect, Schema } from "effect"
+import { UiSchema } from "effect/ui"
 import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
 
-const Counter = Qt.component({ name: "Counter", model, message }).make({
-  init: () => ({ count: 0, name: "" }),
-  update: { /* … */ },
+const Msg = UiSchema.TaggedEnum({ Incremented: {}, Decremented: {}, Quit: {} })
+
+const Counter = Qt.component({ name: "Counter", model: Schema.Number, message: Msg }).make({
+  init: () => 0,
+  update: {
+    Incremented: ($) => $.model + 1,
+    Decremented: ($) => $.model - 1,
+    Quit: ($) => $.run(QtCommand.quit())
+  },
   subscriptions: () => [QtSubscription.shortcuts([{ keys: "Ctrl+Q", message: Msg.Quit() }])],
-  view: (h, model) =>
-    h.view.style({ flexDirection: "column", padding: 24 }).children(
-      h.text.children(String(model.count)),
-      h.button.on("clicked", Msg.Increment()).children("+"),
-      h.input.value(model.name).on("input", ({ value }) => Msg.UpdatedName({ value }))
+  view: (h, count) =>
+    h.view.style({ flexDirection: "row", alignItems: "center", padding: 24 }).children(
+      h.button.on("clicked", Msg.Decremented()).children("−"),
+      h.text.style({ fontSize: 32, marginLeft: 16, marginRight: 16 }).children(String(count)),
+      h.button.on("clicked", Msg.Incremented()).children("+")
     )
 })
 
-QtHost.run(Counter, {}, { window: { title: "Counter" } }).pipe(Effect.runFork)
+QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } }).pipe(Effect.runFork)
 ```
+
+```sh
+npx qode main.ts
+```
+
+NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop.
+Start apps with qode rather than node. qode is Node 24, so it runs TypeScript directly.
+
+## Examples
+
+| | |
+| --- | --- |
+| ![Notes](docs/notes-plasma.png) | ![Gallery](docs/gallery-plasma.png) |
+| **Notes** (`pnpm notes`): menus, file dialogs, JSON on disk, drag and drop | **Gallery** (`pnpm gallery`): tabs, radios, spin boxes, dates, tables, trees, pointer events |
+| ![Showcase](docs/showcase-plasma.png) | ![Counter](docs/counter-plasma.png) |
+| **Showcase** (`pnpm showcase`): shortcuts, close veto, Commands, bound children, hot reload | **Counter** (`pnpm example`): a controlled field and the window title |
+
+Plus [tasks](examples/tasks): one app on Qt (`pnpm tasks`) and Android. The examples run from
+this repository; see [Development](#development).
+
+## Vocabulary
+
+Each tag is a Qt widget. `h.<tag>` makes an element; chain props, `.style({...})`, `.on(event, message)` and `.children(...)`.
 
 **Layout and text**
 
@@ -261,7 +283,32 @@ To get the patch in your own app, copy `patches/@nodegui__nodegui.patch` into it
 under `patchedDependencies`, and build NodeGui's add-on from source, since the prebuilt one
 lacks the new bindings. The plan is to send the bindings and fixes upstream.
 
-## Building
+## Development
+
+The repository's dev setup is a Nix flake. Elsewhere, NodeGui's own install scripts download
+Qt and qode, but the scripts here assume the flake's shell.
+
+### Setup (NixOS)
+
+```sh
+nix develop          # or direnv: `use flake`
+pnpm install
+pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
+pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
+pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
+pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
+pnpm example         # the small counter
+pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
+```
+
+The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
+`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
+NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
+`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
+`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
+`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
+
+### Building
 
 `pnpm build` compiles `src/` to `dist/`: JavaScript with declarations and source maps. The
 package exports `dist/`, because Node won't strip types from `.ts` files under
@@ -269,13 +316,13 @@ package exports `dist/`, because Node won't strip types from `.ts` files under
 a build. `pnpm pack` makes the tarball, which holds `dist/`, `src/` (for the source maps),
 the README and the license.
 
-## CI
+### CI
 
 `.github/workflows/ci.yml` runs on every push and pull request. In the flake's dev shell it
 builds NodeGui's add-on with the patch (cached between runs), then runs `pnpm check`,
 `pnpm build` and `pnpm test`, with Qt offscreen.
 
-## Releasing
+### Releasing
 
 A change to the package comes with a changeset: run `pnpm changeset`, pick the bump, and
 describe the change for the changelog. On `main`, `.github/workflows/release.yml` gathers
@@ -283,7 +330,7 @@ pending changesets into a "Version Packages" pull request. Merging it publishes 
 version to npm from CI, through npm's trusted publishing (no npm token), then tags it and
 creates the GitHub release.
 
-## Layout
+### Layout
 
 - `src/Qt.ts`: the vocabulary, `Qt.Style`, `Qt.palette`, `Qt.Host`
 - `src/QtHost.ts`: the `Renderer.Host`, window services, `QtHost.run` and `QtHost.layer`
