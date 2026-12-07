@@ -231,7 +231,7 @@ fs.writeFileSync(
     "---",
     "",
     ...[false, true].flatMap((testing) => [
-      `## \`${pkg}${testing ? "/testing" : ""}\``,
+      `### \`${pkg}${testing ? "/testing" : ""}\``,
       "",
       "| Module | Exports | |",
       "| --- | --- | --- |",

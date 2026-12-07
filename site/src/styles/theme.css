@@ -40,3 +40,8 @@
 .hero .actions {
   justify-content: center;
 }
+
+/* A page with no "On this page" list, such as the API overview, uses that space for its content. */
+:root[data-has-sidebar]:not([data-has-toc]) {
+  --sl-content-width: 64rem;
+}
