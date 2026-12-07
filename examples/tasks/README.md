@@ -1,9 +1,9 @@
-# Tasks: one app, two hosts
+# Tasks
 
 A small task list whose logic is written once and shown by two hosts: Qt on the desktop, and
 React Native (through Expo) on Android.
 
-![The tasks app on the Qt desktop and on Android](../../docs/one-app-two-hosts.png)
+![The tasks app on the Qt desktop and on Android](../../docs/tasks-two-hosts.png)
 
 ```
 shared/Tasks.ts        the Model, messages and update: no host import
