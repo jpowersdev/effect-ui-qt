@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@jpowersdev/effect-ui-qt"><img src="https://img.shields.io/npm/v/@jpowersdev/effect-ui-qt?color=2563eb" alt="npm"></a>
+  <a href="https://www.npmjs.com/package/@jpowersdev/effect-ui-qt"><img src="https://img.shields.io/npm/v/@jpowersdev/effect-ui-qt?color=000000" alt="npm"></a>
   <a href="https://github.com/jpowersdev/effect-ui-qt/actions/workflows/ci.yml"><img src="https://github.com/jpowersdev/effect-ui-qt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jpowersdev/effect-ui-qt?color=2563eb" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jpowersdev/effect-ui-qt?color=000000" alt="MIT license"></a>
 </p>
 
 effect-ui-qt is a host for Effect UI that builds cross-platform desktop apps, next to your web
