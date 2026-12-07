@@ -40,7 +40,6 @@ only a nod to Effect's.
 With npm:
 
 ```sh
-npm init -y && npm pkg set type=module
 npm install @jpowersdev/effect-ui-qt effect @nodegui/nodegui
 ```
 
@@ -48,12 +47,11 @@ With pnpm, which runs dependencies' install scripts only when allowed (NodeGui's
 and qode):
 
 ```sh
-pnpm init && pnpm pkg set type=module
 pnpm add --allow-build=@nodegui/nodegui --allow-build=@nodegui/qode @jpowersdev/effect-ui-qt effect @nodegui/nodegui
 ```
 
 ```ts
-// main.ts
+// main.mts
 import { Effect, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
@@ -80,7 +78,7 @@ QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } 
 ```
 
 ```sh
-npx qode main.ts
+npx qode main.mts
 ```
 
 qode is NodeGui's build of Node 24 that runs Qt's event loop: start apps with it rather than

@@ -226,6 +226,7 @@ fs.writeFileSync(
     "title: API reference",
     `description: "Every export of ${pkg}, generated from its JSDoc."`,
     "sidebar:\n  order: 0\n  label: Overview",
+    "tableOfContents: false",
     "---",
     "",
     "| Module | Import from | Exports | |",
