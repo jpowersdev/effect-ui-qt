@@ -36,7 +36,8 @@ only a nod to Effect's.
 
 ## Status
 
-**Experimental.** Expect breaking changes between minor versions.
+**It works, and it's early.** Effect UI itself is still unstable, so a change there can force a
+breaking change here.
 
 - It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
 - CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
