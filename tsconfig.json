@@ -16,6 +16,6 @@
     "noEmit": true
   },
   "include": ["src", "examples", "scripts", "test", "vitest.config.ts"],
-  // The Expo app has its own dependencies and tsconfig.
-  "exclude": ["examples/tasks/expo"]
+  // These apps have their own dependencies and tsconfig.
+  "exclude": ["examples/tasks/expo", "examples/desktop"]
 }
