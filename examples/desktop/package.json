@@ -1,0 +1,20 @@
+{
+  "name": "effect-ui-qt-desktop-example",
+  "private": true,
+  "type": "module",
+  "description": "A small app that uses @jpowersdev/effect-ui-qt the way an app outside this repository does",
+  "scripts": {
+    "start": "qode main.ts",
+    "smoke": "qode smoke.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jpowersdev/effect-ui-qt": "^0.1.0",
+    "@nodegui/nodegui": "^0.74.2",
+    "effect": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3"
+  }
+}
