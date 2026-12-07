@@ -8,7 +8,7 @@ import path from "node:path"
 
 if (!process.env.QT_INSTALL_DIR) {
   console.error(
-    "QT_INSTALL_DIR is unset. Run this inside `nix develop`, or follow the README's \"Setup on macOS without Nix\"."
+    "QT_INSTALL_DIR is unset. Run this inside `nix develop`, or see CONTRIBUTING.md for macOS without Nix."
   )
   process.exit(1)
 }

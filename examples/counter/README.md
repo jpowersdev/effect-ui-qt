@@ -16,8 +16,8 @@ A number, two buttons and a text field.
 
 ## Run it
 
-From the repository root, in the flake's dev shell (see the main README's
-[Development](../../README.md#development) section):
+From the repository root, in the flake's dev shell (see
+[CONTRIBUTING.md](../../CONTRIBUTING.md)):
 
 ```sh
 pnpm example

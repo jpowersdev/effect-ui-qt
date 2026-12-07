@@ -1,0 +1,47 @@
+/* Greyscale accents, like the logo. */
+:root {
+  --sl-color-accent-low: #27272a;
+  --sl-color-accent: #a1a1aa;
+  --sl-color-accent-high: #f4f4f5;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e4e4e7;
+  --sl-color-accent: #3f3f46;
+  --sl-color-accent-high: #18181b;
+}
+
+/* The home page is only its hero, centred in the window, with nothing to scroll. */
+:root:has(.hero) main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100dvh - var(--sl-nav-height));
+  padding: 0;
+}
+:root:has(.hero) main > .content-panel:not(:has(.hero)) {
+  display: none;
+}
+.hero {
+  grid-template-columns: 100%;
+  justify-items: center;
+  padding-block: 0;
+}
+.hero > img {
+  order: 0;
+  width: 6rem;
+}
+.hero .stack {
+  text-align: center;
+}
+.hero .copy {
+  align-items: center;
+}
+.hero .actions {
+  justify-content: center;
+}
+
+/* A page with no "On this page" list, such as the API overview, uses that space for its content. */
+:root[data-has-sidebar]:not([data-has-toc]) {
+  --sl-content-width: 64rem;
+}
