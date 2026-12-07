@@ -8,14 +8,16 @@
  * its root with Effect UI's swap hook (`globalThis[Symbol.for("effect/ui/hot/swap")]`).
  * In the browser Vite calls that hook; under qode, this module does: it
  * watches files, re-imports a changed module under a fresh URL, and hands the
- * hook the module's first and new exports. The hook swaps components in
- * place, keeping each instance's Model, or declines when a change can't keep
- * them (a Model or props Schema the state no longer fits, children it would
- * lose). A declined change, or a change to a module that exports no
- * components, needs a restart, which `onRestartNeeded` hears.
+ * hook the module's component exports, first and new. The hook swaps
+ * components in place, keeping each instance's Model, or declines when a
+ * change can't keep them (a Model or props Schema the state no longer fits,
+ * children it would lose). A declined change, or a change to a module that
+ * exports no components, needs a restart, which `onReload` hears.
  *
  * Only the changed module is re-imported: a module that imports it keeps the
- * first exports, which the swap updates in place for components.
+ * first exports, which the swap updates in place for components. A module's
+ * other exports (Schemas, constants, refs) aren't swapped: the new components
+ * use the new copies, and importers keep the first ones.
  *
  * @stability experimental
  * @since 0.0.0
@@ -23,9 +25,10 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
-import { watch as watchFiles } from "node:fs"
+import * as Component from "effect/ui/Component"
+import { existsSync, watch as watchFiles } from "node:fs"
 import { stat } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const swapKey = Symbol.for("effect/ui/hot/swap")
@@ -77,7 +80,12 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
   // The first import is cached, so this is the module the app runs.
   const first: Exports = await import(url)
   const next: Exports = await import(`${url}?hot=${++generation}`)
-  const names = [...new Set([...Object.keys(first), ...Object.keys(next)])]
+  // Offer only components: the hook declines any other export that changed,
+  // and a re-import makes a new copy of every export.
+  const names = [...new Set([...Object.keys(first), ...Object.keys(next)])].filter((name) =>
+    Component.isComponent(first[name]) || Component.isComponent(next[name])
+  )
+  if (names.length === 0) return "restart"
   return swap(first, next, names) ? "swapped" : "restart"
 }
 
@@ -96,12 +104,16 @@ export const watch = (
       const pending = new Map<string, ReturnType<typeof setTimeout>>()
       const onChange = (file: string) => {
         if (!extensions.some((ext) => file.endsWith(ext))) return
+        // Editors' and tools' temporary files (`.#Main.ts`, `.!123!Main.ts`).
+        if (basename(file).startsWith(".")) return
         // Editors write a file in several steps: settle first.
         clearTimeout(pending.get(file))
         pending.set(
           file,
           setTimeout(() => {
             pending.delete(file)
+            // Renamed or deleted since, as a temporary file is.
+            if (!existsSync(file)) return
             reload(file).then(
               (outcome) => report(file, outcome),
               (error) => report(file, "failed", error)

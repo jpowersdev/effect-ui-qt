@@ -167,12 +167,15 @@ matching Qt setter: `enabled` calls `setEnabled`.
 ## Hot reload
 
 `QtHot.layer([dir])` watches files while the app runs. When a module changes, it re-imports
-the module and hands the old and new exports to Effect UI's swap hook. The window then takes
+the module and hands its old and new component exports to Effect UI's swap hook. The window then takes
 the new code and keeps each component's state. `pnpm showcase` runs with it, so try editing
 `examples/showcase/Showcase.ts` while the window is open. The swap declines when the state no
 longer fits (for example, a changed Model Schema), or when the changed module exports no
 components; then the app needs a restart. Only the changed module is re-imported: a module
-that imports it keeps the first exports, which the swap updates in place for components.
+that imports it keeps the first exports, which the swap updates in place for components. A
+module's other exports, such as Schemas, constants and refs, aren't swapped: the new
+components use the new copies, and importers keep the first ones. The watcher skips files
+whose names start with a dot, as editors' temporary files do.
 
 ## Host hooks
 
