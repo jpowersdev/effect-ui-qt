@@ -5,6 +5,7 @@
 //   qode smoke.ts [screenshot directory]
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
+import { QApplication } from "@nodegui/nodegui"
 import { Effect } from "effect"
 import { QtTest } from "@jpowersdev/effect-ui-qt/testing"
 import { Checklist, platform } from "./Checklist.ts"
@@ -40,8 +41,12 @@ const smoke = Effect.gen(function*() {
   app.grab(join(dir, "3-cleared.png"))
 })
 
+// On success, quit through Qt rather than process.exit: Qt then tears its
+// widgets down in order, which some styles need (Plasma's Breeze crashes in
+// exit handlers otherwise). qode ignores process.exitCode, so a failure exits
+// directly.
 Effect.runPromise(Effect.scoped(smoke)).then(
-  () => process.exit(0),
+  () => QApplication.instance().quit(),
   (error) => {
     console.error(error)
     process.exit(1)
