@@ -3,7 +3,7 @@
 <h1 align="center">effect-ui-qt</h1>
 
 <p align="center">
-  Native Qt 6 desktop apps with <a href="https://ui.effect.website/">Effect UI</a>.
+  Desktop apps for Linux, macOS and Windows with <a href="https://ui.effect.website/">Effect UI</a> and Qt 6.
 </p>
 
 <p align="center">
@@ -13,17 +13,19 @@
 </p>
 
 An Effect UI component is a Model, messages, an update and a view. A host decides what the
-view becomes: the DOM, a terminal, React Native. This package is a host for the desktop: the
-view becomes real Qt Widgets, through [NodeGui](https://nodegui.org/).
+view becomes: the DOM, a terminal, a phone app. This package is the host for the desktop: the
+view becomes real Qt Widgets, through [NodeGui](https://nodegui.org/), and Qt draws them in
+each system's own style.
 
-![The same tasks component on the Qt desktop and on Android](docs/one-app-two-hosts.png)
+![The same checklist app on Linux, macOS and Windows](docs/three-desktops.png)
 
 ## Highlights
 
+- **Linux, macOS and Windows.** One codebase, with no per-platform code. CI runs the
+  [checklist example](examples/desktop) on all three, installed from the package with stock
+  NodeGui, as your app would be.
 - **Real widgets.** Buttons, fields, lists, tables, trees, tabs, menus, dialogs, tray icons and
   extra windows are Qt's own. Layout is flexbox (Yoga), and styles follow the system palette.
-- **Logic shared across hosts.** The [tasks example](examples/tasks) runs one Model and update
-  on Qt and on Android (`@effect/ui-native` through Expo). Each host writes only its view.
 - **Desktop Commands and Subscriptions.** File and message dialogs, the clipboard, focus and
   scrolling; shortcuts, close requests, key presses and window resizes.
 - **Tests two ways.** `QtPlay` drives a component on Effect UI's `TestHost`, with no Qt.
@@ -35,8 +37,9 @@ view becomes real Qt Widgets, through [NodeGui](https://nodegui.org/).
 **Experimental.** Expect breaking changes between minor versions.
 
 - It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
-- It has been run on Linux: NixOS with KDE Plasma, and offscreen in CI. NodeGui supports
-  macOS and Windows too, but nothing here has been tried on them yet.
+- CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
+  test suite on Linux. Day-to-day development happens on NixOS with KDE Plasma, so the other
+  systems see less use.
 - This repository patches NodeGui (see [The NodeGui patch](#the-nodegui-patch)). An app that
   installs the package gets stock NodeGui, which works with a few limits.
 
@@ -77,8 +80,10 @@ QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } 
 npx qode main.ts
 ```
 
-NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop.
-Start apps with qode rather than node. qode is Node 24, so it runs TypeScript directly.
+NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop,
+for your system. Start apps with qode rather than node. qode is Node 24, so it runs TypeScript
+directly. On Debian or Ubuntu, Qt also needs a few system libraries:
+`sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`.
 
 ## Examples
 
@@ -89,7 +94,8 @@ Start apps with qode rather than node. qode is Node 24, so it runs TypeScript di
 | ![Showcase](docs/showcase-plasma.png) | ![Counter](docs/counter-plasma.png) |
 | **Showcase** (`pnpm showcase`): shortcuts, close veto, Commands, bound children, hot reload | **Counter** (`pnpm example`): a controlled field and the window title |
 
-Plus [tasks](examples/tasks): one app on Qt (`pnpm tasks`) and Android. The examples run from
+Also [checklist](examples/desktop), the app CI runs on all three systems, and
+[tasks](examples/tasks), whose logic is shared with a React Native app. The examples run from
 this repository; see [Development](#development).
 
 ## Vocabulary
