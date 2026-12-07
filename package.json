@@ -1,6 +1,6 @@
 {
   "name": "@jpowersdev/effect-ui-qt",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Qt 6 (NodeGui) widget vocabulary and host for Effect UI (effect/ui)",
   "license": "MIT",
