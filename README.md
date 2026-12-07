@@ -86,11 +86,18 @@ npx qode main.ts
 NodeGui's install downloads Qt and `qode` for your system. qode is NodeGui's build of Node 24
 that runs Qt's event loop: start apps with it rather than node. It runs TypeScript directly.
 
-On Debian or Ubuntu, Qt also needs a few system libraries:
+### What each system needs
 
-```sh
-sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-```
+All of them need Node.js and npm for the install. Beyond that:
+
+- **macOS:** nothing else. NodeGui downloads prebuilt binaries, so there's no separate Qt to
+  install and nothing to compile. CI runs this on Apple silicon.
+- **Windows:** nothing else, for the same reason. CI runs this on x64.
+- **Debian or Ubuntu:** a few system libraries Qt loads:
+
+  ```sh
+  sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+  ```
 
 ## Examples
 
