@@ -302,8 +302,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // them, but the runtime doesn't call it yet.
 
   const events = new WeakMap<HostNode, Renderer.Events>()
-  // Nodes the host has freed: forgotten, and deleted on the next turn of the
-  // event loop. Until then Qt can still send them events.
+  // Nodes the host has freed: forgotten, and deleted once Qt's event loop is
+  // back in control. Until then Qt can still send them events.
   const freed = new WeakSet<object>()
   // Whether any element has a keydown handler, so key presses are skipped
   // until one does.
@@ -646,24 +646,15 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     }
   }
 
-  // Deletes the nodes freed since the last turn of the event loop.
-  const doomed: Array<Obj> = []
-  const reap = (): void => {
-    for (const node of doomed.splice(0)) {
-      // Qt deletes a node's children with it, and NodeGui then clears their
-      // wrappers: one freed along with its parent is already gone.
-      if ((node as { native?: unknown }).native != null) node.delete()
-    }
-  }
-
-  // A removed node is forgotten and taken off the screen now, and deleted on
-  // the next turn of the event loop. A handler's update is rendered before Qt
-  // has finished delivering the handler's event, so deleting now deletes the
-  // widget Qt is still delivering to (a clicked button its click removes), and
-  // Qt crashes when the handler returns. `QObject::deleteLater` is Qt's answer,
-  // but under qode it never deletes: an object is still there long after, even
-  // once Qt's events are processed. Qt runs deferred deletes when one of its
-  // own event loops returns, and qode's events are pumped from Node's.
+  // A removed node is forgotten and taken off the screen now, and deleted
+  // with `QObject::deleteLater`, once control is back in Qt's event loop. A
+  // handler's update is rendered before Qt has finished delivering the
+  // handler's event, so deleting now deletes the widget Qt is still delivering
+  // to (a clicked button its click removes), and Qt crashes when the handler
+  // returns. `deleteLater` also waits out a nested event loop.
+  //
+  // With Qt offscreen, as tests run it, Qt's event loop never runs and the
+  // deletion never happens: the widgets stay, hidden, until the process ends.
   const free = (node: Obj): void => {
     forget(node)
     if (node instanceof QMainWindow) {
@@ -672,7 +663,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       node.close()
     }
     if (node instanceof QSystemTrayIcon) node.hide()
-    if (doomed.push(node) === 1) setTimeout(reap, 0)
+    node.deleteLater()
   }
 
   return {
