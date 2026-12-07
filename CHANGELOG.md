@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.3
+
+### Patch Changes
+
+- [#12](https://github.com/jpowersdev/effect-ui-qt/pull/12) [`19edad5`](https://github.com/jpowersdev/effect-ui-qt/commit/19edad57ad372197b911f1515871957833b3b198) Thanks [@jpowersdev](https://github.com/jpowersdev)! - The README no longer calls the package experimental: it works, and its API follows Effect UI's, which is still unstable. The logo and the pictures are redrawn.
+
 ## 0.1.2
 
 ### Patch Changes
