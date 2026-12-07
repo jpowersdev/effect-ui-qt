@@ -15,6 +15,9 @@
 effect-ui-qt is a host for Effect UI that builds cross-platform desktop apps, next to your web
 and mobile apps. It renders with Qt 6 through [NodeGui](https://nodegui.org/).
 
+This is a community package. It isn't made or endorsed by the Effect team, and its logo is
+only a nod to Effect's.
+
 ![The same checklist app on Linux, macOS and Windows](docs/three-desktops.png)
 
 ## Highlights
