@@ -162,6 +162,20 @@ describe("QtHost on real widgets", () => {
     }))
 })
 
+describe("closing a mount's scope", () => {
+  it.effect("deletes the app's widgets and its window", () =>
+    Effect.gen(function*() {
+      const { count, window } = yield* Effect.scoped(Effect.gen(function*() {
+        const app = yield* QtTest.mount(Counter, {})
+        return { count: app.find("#count"), window: app.window }
+      }))
+      // NodeGui clears a wrapper when Qt deletes its object.
+      const native = (node: unknown) => (node as { native: unknown }).native
+      assert.isNull(native(count), "a widget of the app")
+      assert.isNull(native(window), "the window")
+    }))
+})
+
 // A handler's update is rendered while Qt is still delivering the event, so a
 // widget the update removes must outlive that delivery.
 describe("removing a widget from its own event", () => {

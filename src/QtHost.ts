@@ -210,6 +210,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
 
   const thaw = (container: QWidget): void => {
     if (!frozen.delete(container)) return
+    // The window may be deleted by now, and its container with it: NodeGui
+    // clears a wrapper when Qt deletes its object.
+    if ((container as { native?: unknown }).native == null) return
     container.setUpdatesEnabled(true)
   }
 
@@ -996,7 +999,7 @@ const quitting = new WeakSet<QMainWindow>()
  * {@link windowServices} completes its `closed` when the user closes the
  * window, unless a `QtSubscription.onCloseRequested` refuses, or when
  * `QtCommand.quit()` runs. Closing the Scope closes the window without offering
- * the close for veto.
+ * the close for veto, and deletes it once Qt's event loop is back in control.
  *
  * **Gotchas**
  *
@@ -1028,6 +1031,9 @@ export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<W
         Windows.drop(window)
         quitting.add(window)
         window.close()
+        // Its close may be what ended the scope, and Qt is still delivering
+        // it: delete once Qt's event loop is back in control.
+        window.deleteLater()
       })
   )
 
