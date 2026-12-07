@@ -265,7 +265,56 @@ specifics apply:
   leaves hiding them to the app: draw each screen in `s.el("view").prop("visible", !covered)`.
 - `QT_HOST_TRACE=1` logs every structural call the renderer makes on the host.
 
-## The NodeGui patch
+## Development
+
+On Linux, the repository's dev setup is a Nix flake. On macOS, which the flake doesn't cover,
+NodeGui's own scripts download Qt and qode, and the patched add-on is built against that Qt.
+
+### Setup (NixOS)
+
+```sh
+nix develop          # or direnv: `use flake`
+pnpm install
+pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
+pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
+pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
+pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
+pnpm example         # the small counter
+pnpm tasks           # the Qt half of the tasks example
+pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
+```
+
+The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
+`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
+NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
+`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
+`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
+`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
+
+### Setup (macOS)
+
+You need Node 24, pnpm, CMake (`brew install cmake`) and the Xcode command line tools
+(`xcode-select --install`).
+
+```sh
+pnpm install
+# NodeGui's install scripts are off, so run its downloads by hand:
+node node_modules/@nodegui/nodegui/scripts/setupMiniQt.js     # Qt 6.10 into NodeGui's miniqt/
+node -e 'require(require.resolve("@nodegui/qode/install.js", { paths: [require.resolve("@nodegui/nodegui")] }))'
+export QT_INSTALL_DIR="$PWD/node_modules/@nodegui/nodegui/miniqt/6.10.2/macos"
+export QODE="$PWD/node_modules/.bin/qode"
+pnpm build:addon     # compiles the patched add-on against the downloaded Qt
+pnpm gallery         # or any of the scripts above
+pnpm test
+```
+
+Both downloads are cached in `~/Library/Caches`, so a fresh `pnpm install` repeats them
+quickly. Set `QT_INSTALL_DIR` and `QODE` in each new shell, or in an `.envrc`. The add-on links
+to Qt's frameworks inside `node_modules`, so after deleting `node_modules` run all the steps
+again. The Qt version in the path follows NodeGui's `config/qtConfig.js`, so update the path when
+NodeGui moves to a new Qt.
+
+### The NodeGui patch
 
 `patches/@nodegui__nodegui.patch` (applied by pnpm on install, then built by
 `pnpm build:addon`) adds bindings and fixes bugs in NodeGui 0.74.2:
@@ -301,32 +350,6 @@ for the bugs, so the package works on stock NodeGui. Without the patch, an app l
 To get the patch in your own app, copy `patches/@nodegui__nodegui.patch` into it, declare it
 under `patchedDependencies`, and build NodeGui's add-on from source, since the prebuilt one
 lacks the new bindings. The plan is to send the bindings and fixes upstream.
-
-## Development
-
-The repository's dev setup is a Nix flake. Elsewhere, NodeGui's own install scripts download
-Qt and qode, but the scripts here assume the flake's shell.
-
-### Setup (NixOS)
-
-```sh
-nix develop          # or direnv: `use flake`
-pnpm install
-pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
-pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
-pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
-pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
-pnpm example         # the small counter
-pnpm tasks           # the Qt half of the tasks example
-pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
-```
-
-The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
-`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
-NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
-`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
-`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
-`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
 
 ### Building
 
