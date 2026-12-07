@@ -5,24 +5,32 @@
 
   outputs = { self, nixpkgs }:
     let
-      systems = [ "x86_64-linux" ];
+      systems = [ "x86_64-linux" "aarch64-darwin" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
       packages = forAll (pkgs: {
-        # NodeGui's Node fork. It ships as a generic-Linux binary that expects
+        # NodeGui's Node fork, from its release binaries. The Linux one expects
         # /lib64/ld-linux-x86-64.so.2, so patch it to run on NixOS without nix-ld.
+        # The macOS one links only system libraries and runs as it is.
         # Keep the version in step with @nodegui/nodegui's @nodegui/qode dependency.
         qode = pkgs.stdenv.mkDerivation rec {
           pname = "qode";
           version = "24.12.0-rc19";
-          src = pkgs.fetchurl {
-            url = "https://github.com/nodegui/qodejs/releases/download/v${version}-qode/v${version}-qode-linux-x64.tar.gz";
-            hash = "sha256-E+bWv203xvJ5LGcurY6x6YsjAaNbLucsXIWKB1c6G7A=";
-          };
+          src =
+            let
+              release = {
+                x86_64-linux = { platform = "linux-x64"; hash = "sha256-E+bWv203xvJ5LGcurY6x6YsjAaNbLucsXIWKB1c6G7A="; };
+                aarch64-darwin = { platform = "darwin-arm64"; hash = "sha256-oVUV90ZVqPGw0IucHAngn3C0I9eWhrvBbq1kmSe9zS8="; };
+              }.${pkgs.stdenv.hostPlatform.system};
+            in
+            pkgs.fetchurl {
+              url = "https://github.com/nodegui/qodejs/releases/download/v${version}-qode/v${version}-qode-${release.platform}.tar.gz";
+              inherit (release) hash;
+            };
           sourceRoot = ".";
-          nativeBuildInputs = [ pkgs.autoPatchelfHook ];
-          buildInputs = [ pkgs.glib pkgs.stdenv.cc.cc.lib ];
+          nativeBuildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
+          buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.glib pkgs.stdenv.cc.cc.lib ];
           dontStrip = true;
           installPhase = ''
             install -Dm755 qode $out/bin/qode
@@ -34,11 +42,10 @@
         let
           qt = pkgs.qt6;
           kde = pkgs.kdePackages;
+          linux = pkgs.stdenv.hostPlatform.isLinux;
           # Only plugins built against this Qt: the session's QT_PLUGIN_PATH points
           # at the system's Qt, which may be a different build.
-          qtPlugins = [
-            qt.qtbase
-            qt.qtsvg
+          qtPlugins = [ qt.qtbase qt.qtsvg ] ++ pkgs.lib.optionals linux [
             qt.qtwayland
             kde.breeze # the Breeze widget style
             kde.plasma-integration # Plasma's platform theme (colors, fonts, icons, dialogs)
@@ -54,7 +61,7 @@
               pkgs.gnumake
               self.packages.${pkgs.stdenv.hostPlatform.system}.qode
             ];
-            buildInputs = [ qt.qtbase qt.qtsvg qt.qtwayland ];
+            buildInputs = [ qt.qtbase qt.qtsvg ] ++ pkgs.lib.optionals linux [ qt.qtwayland ];
             dontWrapQtApps = true;
 
             # NodeGui's cmake build reads QT_INSTALL_DIR in place of its downloaded Qt.
@@ -69,7 +76,7 @@
               export QODE="$(command -v qode)"
             '';
           };
-
+        } // pkgs.lib.optionalAttrs linux {
           # `nix develop .#android`: builds and runs the Expo app in
           # examples/tasks/expo. androidenv needs the Android SDK license
           # accepted, which `android_sdk.accept_license` does.

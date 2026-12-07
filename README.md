@@ -267,10 +267,10 @@ specifics apply:
 
 ## Development
 
-On Linux, the repository's dev setup is a Nix flake. On macOS, which the flake doesn't cover,
-NodeGui's own scripts download Qt and qode, and the patched add-on is built against that Qt.
+The repository's dev setup is a Nix flake, for Linux (`x86_64-linux`) and macOS on Apple
+silicon (`aarch64-darwin`).
 
-### Setup (NixOS)
+### Setup
 
 ```sh
 nix develop          # or direnv: `use flake`
@@ -284,17 +284,21 @@ pnpm tasks           # the Qt half of the tasks example
 pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
 ```
 
-The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
-`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
+The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase` and `qtsvg`, plus `qtwayland`
+on Linux) and `qode`, which it packages from NodeGui's release binary. On Linux it patches
+qode with `autoPatchelf`. The macOS binary needs only system libraries, so it's used as it is.
 NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
-`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
-`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
-`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
+`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt. On Linux these include
+Breeze and `plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run
+qode through `$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a
+downloaded binary. `nix develop .#android`, for the Expo half of the tasks example, is
+Linux-only.
 
-### Setup (macOS)
+### Setup on macOS without Nix
 
-You need Node 24, pnpm, CMake (`brew install cmake`) and the Xcode command line tools
-(`xcode-select --install`).
+Without Nix, NodeGui's own scripts download Qt and qode, and the patched add-on is built
+against that Qt. You need Node 24, pnpm, CMake (`brew install cmake`) and the Xcode command line
+tools (`xcode-select --install`).
 
 ```sh
 pnpm install
@@ -304,7 +308,7 @@ node -e 'require(require.resolve("@nodegui/qode/install.js", { paths: [require.r
 export QT_INSTALL_DIR="$PWD/node_modules/@nodegui/nodegui/miniqt/6.10.2/macos"
 export QODE="$PWD/node_modules/.bin/qode"
 pnpm build:addon     # compiles the patched add-on against the downloaded Qt
-pnpm gallery         # or any of the scripts above
+pnpm gallery         # or any of the scripts in Setup
 pnpm test
 ```
 
@@ -401,6 +405,6 @@ path from its widget up. Switching is one function (`along` in `QtHost.ts`).
 - `examples/`: `notes`, `gallery`, `showcase`, `counter`, `tasks` (Qt and React Native) and
   `desktop` (the checklist CI runs on three systems)
 - `test/`: the test suite
-- `flake.nix`: the dev shell and the patched `qode`
+- `flake.nix`: the dev shells and the `qode` package
 - `tsconfig.build.json`: the `pnpm build` settings
 - `.changeset/`, `.github/workflows/`: releases and CI
