@@ -13,8 +13,7 @@ export default defineConfig({
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/jpowersdev/effect-ui-qt" }],
       editLink: { baseUrl: "https://github.com/jpowersdev/effect-ui-qt/edit/main/site/" },
       sidebar: [
-        "getting-started",
-        { label: "Guides", items: [{ autogenerate: { directory: "guides" } }] },
+        { label: "Guides", items: ["getting-started", { autogenerate: { directory: "guides" } }] },
         { label: "API reference", items: [{ autogenerate: { directory: "api" } }] }
       ]
     })
