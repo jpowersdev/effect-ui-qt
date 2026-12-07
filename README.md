@@ -91,7 +91,7 @@ node. macOS and Windows need nothing else; Debian and Ubuntu need a few system l
 - [Guides](https://jpowersdev.github.io/effect-ui-qt/guides/elements/): elements and styles, inputs, data views, menus and windows, keyboard and mouse,
   Commands and Subscriptions, testing, hot reload, Query and RouterStack
 - [API reference](https://jpowersdev.github.io/effect-ui-qt/api/)
-- [Examples](https://jpowersdev.github.io/effect-ui-qt/examples/)
+- [Examples](examples)
 - [Contributing](CONTRIBUTING.md): working on this repository, and the NodeGui patch
 
 ## Status
