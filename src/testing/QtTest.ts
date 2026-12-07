@@ -36,6 +36,7 @@ import {
   QLineEdit,
   QListWidget,
   QMainWindow,
+  type QObject,
   QPlainTextEdit,
   QPoint,
   QPushButton,
@@ -280,6 +281,17 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     // The host's nodes, live, in creation order.
     const live = new Set<object>()
     const dialogs: Array<QDialog> = []
+    // Removed nodes, deleted at the next `settle`. The host's `deleteLater`
+    // waits for Qt's own event loop, which doesn't run offscreen: this pumps
+    // Qt's events by hand. By `settle`, the event that removed them is over.
+    const doomed: Array<QObject> = []
+    const reap = () => {
+      for (const node of doomed.splice(0)) {
+        // Qt deletes a node's children with it, and NodeGui then clears their wrappers.
+        if ((node as { native?: unknown }).native != null) node.delete()
+      }
+    }
+    yield* Effect.addFinalizer(() => Effect.sync(reap))
     const win = yield* QtHost.openWindow({ width: 480, height: 320, ...options })
     const host = QtHost.makeHost({
       window: win.window,
@@ -288,7 +300,8 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         win.window.setWindowTitle(title)
       },
       onCreate: (node) => live.add(node),
-      onFree: (node) => live.delete(node)
+      onFree: (node) => live.delete(node),
+      dispose: (node) => doomed.push(node)
     })
     const services = QtHost.windowServices(win, {
       onDialog: (dialog) => {
@@ -303,7 +316,10 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     // Nested layouts each take a round.
     const settle = Effect.andThen(
       Effect.repeat(turn, { times: 4 }),
-      Effect.sync(() => QApplication.instance().processEvents())
+      Effect.sync(() => {
+        QApplication.instance().processEvents()
+        reap()
+      })
     )
 
     const widgets = () => [...live].filter((node): node is QWidget => node instanceof QWidget)

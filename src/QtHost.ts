@@ -26,6 +26,7 @@ import {
   QKeySequence,
   QLineEdit,
   QMainWindow,
+  type QObject,
   QMenu,
   QMenuBar,
   QPlainTextEdit,
@@ -138,6 +139,13 @@ export interface MakeHostOptions {
   readonly onCreate?: ((node: object, tag: string) => void) | undefined
   /** Hears each node the host frees, and each node of its subtree, before Qt deletes them. */
   readonly onFree?: ((node: object) => void) | undefined
+  /**
+   * Deletes a removed node, in place of the host's `deleteLater`. For a
+   * harness that pumps Qt's events itself, as `QtTest` does: Qt's own event
+   * loop never runs there, so a deferred delete never happens. It must not
+   * delete the node before the event that removed it has been delivered.
+   */
+  readonly dispose?: ((node: QObject) => void) | undefined
 }
 
 /**
@@ -653,8 +661,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // to (a clicked button its click removes), and Qt crashes when the handler
   // returns. `deleteLater` also waits out a nested event loop.
   //
-  // With Qt offscreen, as tests run it, Qt's event loop never runs and the
-  // deletion never happens: the widgets stay, hidden, until the process ends.
+  // Where Qt's event loop never runs (offscreen, with events pumped by hand,
+  // as tests do), the deletion never happens: such a harness deletes the node
+  // itself, through `dispose`.
   const free = (node: Obj): void => {
     forget(node)
     if (node instanceof QMainWindow) {
@@ -663,7 +672,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       node.close()
     }
     if (node instanceof QSystemTrayIcon) node.hide()
-    node.deleteLater()
+    if (options?.dispose === undefined) node.deleteLater()
+    else options.dispose(node)
   }
 
   return {

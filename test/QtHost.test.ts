@@ -225,9 +225,12 @@ describe("removing a widget from its own event", () => {
         ),
         {}
       )
+      const go = app.find("Go")
       yield* app.click("Go")
       yield* app.settle
       assert.deepStrictEqual(app.texts(), ["Done"])
+      // NodeGui clears a wrapper when Qt deletes its object.
+      assert.isNull((go as unknown as { native: unknown }).native, "the removed button is deleted, not kept")
       assert.isTrue(app.window.isVisible())
     }))
 
