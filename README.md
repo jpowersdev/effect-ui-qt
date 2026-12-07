@@ -3,7 +3,7 @@
 <h1 align="center">effect-ui-qt</h1>
 
 <p align="center">
-  Desktop apps for Linux, macOS and Windows with <a href="https://ui.effect.website/">Effect UI</a> and Qt 6.
+  A desktop host for <a href="https://ui.effect.website/">Effect UI</a>: Linux, macOS and Windows apps.
 </p>
 
 <p align="center">
@@ -12,22 +12,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jpowersdev/effect-ui-qt?color=2563eb" alt="MIT license"></a>
 </p>
 
-An Effect UI component is a Model, messages, an update and a view. A host decides what the
-view becomes: the DOM, a terminal, a phone app. This package is the host for the desktop: the
-view becomes real Qt Widgets, through [NodeGui](https://nodegui.org/), and Qt draws them in
-each system's own style.
+effect-ui-qt is a host for Effect UI that builds cross-platform desktop apps, next to your web
+and mobile apps. It renders with Qt 6 through [NodeGui](https://nodegui.org/).
 
 ![The same checklist app on Linux, macOS and Windows](docs/three-desktops.png)
 
 ## Highlights
 
-- **Linux, macOS and Windows.** One codebase, with no per-platform code. CI runs the
-  [checklist example](examples/desktop) on all three, installed from the package with stock
-  NodeGui, as your app would be.
-- **Real widgets.** Buttons, fields, lists, tables, trees, tabs, menus, dialogs, tray icons and
-  extra windows are Qt's own. Layout is flexbox (Yoga), and styles follow the system palette.
-- **Desktop Commands and Subscriptions.** File and message dialogs, the clipboard, focus and
-  scrolling; shortcuts, close requests, key presses and window resizes.
+- **Linux, macOS and Windows from one codebase.** CI runs the
+  [checklist example](examples/desktop) on all three, installed from the package as your app
+  would be.
+- **Logic shared with your other apps.** A component's Model and update can be written once
+  and given a view per host. The [tasks example](examples/tasks) shares its logic with a
+  React Native app.
+- **The desktop's own features.** Menu bars, context menus, file and message dialogs, tray
+  icons, extra windows, shortcuts, the clipboard and drag and drop.
 - **Tests two ways.** `QtPlay` drives a component on Effect UI's `TestHost`, with no Qt.
   `QtTest` mounts it on real widgets offscreen, then clicks, types and picks as a user does.
 - **Hot reload.** Edit a component while its window is open, and it keeps its state.
@@ -40,8 +39,8 @@ each system's own style.
 - CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
   test suite on Linux. Day-to-day development happens on NixOS with KDE Plasma, so the other
   systems see less use.
-- This repository patches NodeGui (see [The NodeGui patch](#the-nodegui-patch)). An app that
-  installs the package gets stock NodeGui, which works with a few limits.
+- An app that installs the package gets stock NodeGui, which works with a few limits. This
+  repository develops against a patched one: see [The NodeGui patch](#the-nodegui-patch).
 
 ## Quick start
 
@@ -80,10 +79,14 @@ QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } 
 npx qode main.ts
 ```
 
-NodeGui's install downloads Qt and `qode`, NodeGui's build of Node that runs Qt's event loop,
-for your system. Start apps with qode rather than node. qode is Node 24, so it runs TypeScript
-directly. On Debian or Ubuntu, Qt also needs a few system libraries:
-`sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`.
+NodeGui's install downloads Qt and `qode` for your system. qode is NodeGui's build of Node 24
+that runs Qt's event loop: start apps with it rather than node. It runs TypeScript directly.
+
+On Debian or Ubuntu, Qt also needs a few system libraries:
+
+```sh
+sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+```
 
 ## Examples
 
@@ -94,13 +97,14 @@ directly. On Debian or Ubuntu, Qt also needs a few system libraries:
 | ![Showcase](docs/showcase-plasma.png) | ![Counter](docs/counter-plasma.png) |
 | **Showcase** (`pnpm showcase`): shortcuts, close veto, Commands, bound children, hot reload | **Counter** (`pnpm example`): a controlled field and the window title |
 
-Also [checklist](examples/desktop), the app CI runs on all three systems, and
-[tasks](examples/tasks), whose logic is shared with a React Native app. The examples run from
-this repository; see [Development](#development).
+Two more have their own READMEs: [checklist](examples/desktop), the app CI runs on all three
+systems, and [tasks](examples/tasks), whose logic is shared with a React Native app. The
+screenshots are from KDE Plasma. To run the examples, see [Development](#development).
 
 ## Vocabulary
 
-Each tag is a Qt widget. `h.<tag>` makes an element; chain props, `.style({...})`, `.on(event, message)` and `.children(...)`.
+Each tag is a Qt widget. `h.<tag>` makes an element, and props, `.style({...})`,
+`.on(event, message)` and `.children(...)` chain from it.
 
 **Layout and text**
 
@@ -159,19 +163,25 @@ A `window` element shows while it's in the tree, so a dialog is a component the 
 and hides. Its `close` event keeps it open; the app removes it from the view. Without a
 `close` handler, Qt hides it.
 
-Every widget also has `focus`, `blur` and `keydown`, and controlled `focused`, and the
-pointer events `mousedown`, `mouseup`, `click`, `doubleclick`, `mousemove`, `mouseenter`,
-`mouseleave`, `wheel`, and the drop events `dragenter`, `dragleave` and `drop` (local file
-paths and text). A pointer event reaches the innermost element with a handler under the
-pointer; a widget that handles the mouse itself, such as a button, keeps its presses. A `keydown` goes
-to the innermost element with a handler, from the focused widget up, before the focused widget
-handles the key. `preventDefault` stops that handling. Controlled widgets follow the Model: a
-user edit the Model doesn't take is put back once its event has run.
+**Events every widget has**
+
+- Focus and keys: `focus`, `blur`, `keydown`, and a controlled `focused`.
+- Pointer: `mousedown`, `mouseup`, `click`, `doubleclick`, `mousemove`, `mouseenter`,
+  `mouseleave` and `wheel`.
+- Drops: `dragenter`, `dragleave` and `drop`, carrying local file paths and text.
+
+A pointer event reaches the innermost element with a handler under the pointer. A widget that
+handles the mouse itself, such as a button, keeps its presses. A `keydown` goes to the
+innermost element with a handler, from the focused widget up, before the focused widget
+handles the key; `preventDefault` stops that handling.
+
+Controlled widgets follow the Model: a user edit the Model doesn't take is put back once its
+event has run.
 
 **Styles.** `.style({...})` is typed (`Qt.Style`). Layout keys (flex, alignment, position,
 size, margin, padding) set Yoga directly. Everything else goes to the widget's Qt stylesheet.
 Removing a key restores its default. Padding on a leaf widget becomes its content margins.
-`Qt.palette("highlight")` and the other roles follow the Plasma colour scheme.
+`Qt.palette("highlight")` and the other roles follow the system's colour scheme.
 `.attr(name, value)` sets a Qt dynamic property for stylesheet selectors (`id` sets
 `objectName`). `.visible(false)` hides a widget and frees its space. Any other prop calls the
 matching Qt setter: `enabled` calls `setEnabled`.
@@ -180,42 +190,33 @@ matching Qt setter: `enabled` calls `setEnabled`.
 
 - `QtCommand`: `focus`, `blur`, `measure`, `scrollTo`, `scrollBy` (through `Qt.ref`s),
   `writeClipboardText`, `readClipboardText` (clipboard or primary selection), `quit`, and
-  dialogs: `openFile`, `openFiles`, `saveFile`, `chooseDirectory` (KDE's file dialog on
-  Plasma) and `messageBox` (reports the clicked button's label). A dialog opens over the
-  window the user is in, a `window` element's or the main one. Interrupting a dialog's
-  Command closes it.
+  dialogs: `openFile`, `openFiles`, `saveFile`, `chooseDirectory` (the desktop's own file
+  dialog, such as KDE's on Plasma) and `messageBox` (reports the clicked button's label). A
+  dialog opens over the window the user is in, a `window` element's or the main one.
+  Interrupting a dialog's Command closes it.
 - `QtSubscription`: `shortcuts` (Qt's `QShortcut`: `"Ctrl+S"`), `onCloseRequested` (return
   a message to keep the window open), `onKeyPress` (keys no widget consumed), `onResize`,
   `onActivationChange`.
-- Bound children (`children` on the component, placed with `h.children`) keep their Model
-  while the view leaves them out, as the showcase's tabs do. Their widgets are built again
-  when they're placed again. To keep the widgets too, keep the child placed in an element
-  hidden with `.visible(false)`.
+
+Bound children (`children` on the component, placed with `h.children`) keep their Model while
+the view leaves them out, as the showcase's tabs do. Their widgets are built again when
+they're placed again. To keep the widgets too, keep the child placed in an element hidden
+with `.visible(false)`.
 
 ## Hot reload
 
 `QtHot.layer([dir])` watches files while the app runs. When a module changes, it re-imports
-the module and hands its old and new component exports to Effect UI's swap hook. The window then takes
-the new code and keeps each component's state. `pnpm showcase` runs with it, so try editing
-`examples/showcase/Showcase.ts` while the window is open. The swap declines when the state no
-longer fits (for example, a changed Model Schema), or when the changed module exports no
-components; then the app needs a restart. Only the changed module is re-imported: a module
-that imports it keeps the first exports, which the swap updates in place for components. A
-module's other exports, such as Schemas, constants and refs, aren't swapped: the new
-components use the new copies, and importers keep the first ones. The watcher skips files
-whose names start with a dot, as editors' temporary files do.
+the module and hands its old and new component exports to Effect UI's swap hook. The window
+then takes the new code and keeps each component's state. `pnpm showcase` runs with it, so try
+editing `examples/showcase/Showcase.ts` while the window is open.
 
-## Host hooks
+The app needs a restart when the swap declines: the state no longer fits (a changed Model
+Schema, for example), or the changed module exports no components.
 
-The host implements the optional `Renderer.Host` hooks the runtime uses:
-- **`unmounting`** holds the window's last frame while a mount closes, instead of painting
-  each widget's removal.
-- **`hot`** turns on hot reload.
-- **`removeChildren`** removes a parent's children in one pass.
-
-The host uses `setEvents`, not the `events` hook. Its events already work the way `events`
-expects: signals are wired once per widget, and an event resolves its handlers along the
-path from its widget up. Switching is one function (`along` in `QtHost.ts`).
+Only the changed module is re-imported. A module that imports it keeps the first exports,
+which the swap updates in place for components. Other exports, such as Schemas, constants and
+refs, aren't swapped: the new components use the new copies, and importers keep the first
+ones. The watcher skips files whose names start with a dot, as editors' temporary files do.
 
 ## Testing (`@jpowersdev/effect-ui-qt/testing`)
 
@@ -245,12 +246,12 @@ specifics apply:
 - NodeGui only takes over the run loop if it loads before Node enters its own, so the
   config preloads it and `QtTest` also pumps Qt's events by hand.
 
-## Notes
+## Query, RouterStack and tracing
 
-- `QT_HOST_TRACE=1` logs every structural call the renderer makes on the host.
 - Effect UI's Query and RouterStack work on this host. `test/effect-ui.test.ts` loads a query
   and drives a screen stack on real widgets. RouterStack keeps covered screens mounted and
   leaves hiding them to the app: draw each screen in `s.el("view").prop("visible", !covered)`.
+- `QT_HOST_TRACE=1` logs every structural call the renderer makes on the host.
 
 ## The NodeGui patch
 
@@ -304,6 +305,7 @@ pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and 
 pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
 pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
 pnpm example         # the small counter
+pnpm tasks           # the Qt half of the tasks example
 pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
 ```
 
@@ -324,9 +326,13 @@ the README and the license.
 
 ### CI
 
-`.github/workflows/ci.yml` runs on every push and pull request. In the flake's dev shell it
-builds NodeGui's add-on with the patch (cached between runs), then runs `pnpm check`,
-`pnpm build` and `pnpm test`, with Qt offscreen.
+Two workflows run on every push and pull request:
+
+- `ci.yml` works in the flake's dev shell. It builds NodeGui's add-on with the patch (cached
+  between runs), then runs `pnpm check`, `pnpm build` and `pnpm test`, with Qt offscreen.
+- `desktop.yml` packs the package and installs it into `examples/desktop` on Linux, macOS and
+  Windows, with stock NodeGui from npm. It typechecks the app, runs its smoke test on real
+  widgets, and keeps the screenshots as run artifacts.
 
 ### Releasing
 
@@ -335,6 +341,18 @@ describe the change for the changelog. On `main`, `.github/workflows/release.yml
 pending changesets into a "Version Packages" pull request. Merging it publishes the new
 version to npm from CI, through npm's trusted publishing (no npm token), then tags it and
 creates the GitHub release.
+
+### Host hooks
+
+The host implements the optional `Renderer.Host` hooks the runtime uses:
+- **`unmounting`** holds the window's last frame while a mount closes, instead of painting
+  each widget's removal.
+- **`hot`** turns on hot reload.
+- **`removeChildren`** removes a parent's children in one pass.
+
+The host uses `setEvents`, not the `events` hook. Its events already work the way `events`
+expects: signals are wired once per widget, and an event resolves its handlers along the
+path from its widget up. Switching is one function (`along` in `QtHost.ts`).
 
 ### Layout
 
@@ -345,7 +363,9 @@ creates the GitHub release.
 - `src/internal/pointer.ts`, `src/internal/dialogs.ts`: pointer and drop events, dialogs
 - `src/internal/style.ts`: the style compiler (Yoga, stylesheet, content margins)
 - `src/testing/`: `QtPlay`, `QtTest`, `TestQtEvents`
-- `examples/notes`, `examples/gallery`, `examples/showcase`, `examples/counter`, `test/`
+- `examples/`: `notes`, `gallery`, `showcase`, `counter`, `tasks` (Qt and React Native) and
+  `desktop` (the checklist CI runs on three systems)
+- `test/`: the test suite
 - `flake.nix`: the dev shell and the patched `qode`
 - `tsconfig.build.json`: the `pnpm build` settings
 - `.changeset/`, `.github/workflows/`: releases and CI
