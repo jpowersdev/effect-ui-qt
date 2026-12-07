@@ -143,6 +143,40 @@ describe("removeChildren and unmounting", () => {
       assert.isUndefined(host.parentOf(slot))
     }))
 
+  it.effect("deletes a removed widget on the next turn of the event loop, not at commit", () =>
+    Effect.gen(function*() {
+      const freed: Array<object> = []
+      const host = QtHost.makeHost({ onFree: (node) => freed.push(node) })
+      const view = host.createElement("view", {}) as QWidget
+      const button = host.createElement("button", {}) as QWidget
+      host.insertBefore(view, button, undefined)
+      const heard: Array<string> = []
+      const dispatch = (name: string) => {
+        heard.push(name)
+        return true
+      }
+      host.setEvents!(button, { clicked: () => undefined }, dispatch as never, {})
+      const click = () => (button as any).click()
+      host.commit!()
+      click()
+      assert.deepStrictEqual(heard, ["clicked"])
+      host.remove(button)
+      host.commit!()
+      assert.deepStrictEqual(freed, [button])
+      // Qt reads a widget after its event's handler returns, as this does: a
+      // widget deleted at commit crashes here.
+      assert.isFalse(button.isVisible())
+      // An event that still reaches the widget reaches no handler.
+      click()
+      assert.deepStrictEqual(heard, ["clicked"])
+      // A parent of the test's own shows when the button is deleted.
+      const holder = new QWidget()
+      button.setParent(holder)
+      assert.strictEqual(holder.children().length, 1)
+      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 10)))
+      assert.strictEqual(holder.children().length, 0, "deleted once the event loop turned")
+    }))
+
   it.effect("holds the container's last frame while a mount closes", () =>
     Effect.gen(function*() {
       const host = QtHost.makeHost()

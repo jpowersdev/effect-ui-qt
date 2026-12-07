@@ -302,6 +302,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // them, but the runtime doesn't call it yet.
 
   const events = new WeakMap<HostNode, Renderer.Events>()
+  // Nodes the host has freed: forgotten, and deleted on the next turn of the
+  // event loop. Until then Qt can still send them events.
+  const freed = new WeakSet<object>()
   // Whether any element has a keydown handler, so key presses are skipped
   // until one does.
   let keyListening = false
@@ -348,6 +351,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // Focus and keys, on the widgets that can take focus.
   const wireFocus = (node: QWidget): void => {
     node.addEventListener(WidgetEventTypes.FocusIn, () => {
+      if (freed.has(node)) return
       focused = node
       fire(node, "focus", {})
     })
@@ -623,11 +627,16 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     layoutOf(area)?.invalidate()
   }
 
-  // Drops what the host holds on a subtree Qt is about to delete.
+  // Drops what the host holds on a subtree Qt is about to delete. Its widgets
+  // live a little longer (see `free`) and can still get events, a focus-out or
+  // a mouse release: with their handlers gone, those reach no component.
   const forget = (node: HostNode): void => {
     if (focused === node) focused = undefined
+    events.delete(node)
     if (node instanceof QScrollArea) scrollAreas.delete(node)
     if (isObj(node)) {
+      freed.add(node)
+      if (node instanceof QWidget) pendingFocus.delete(node)
       overlays.delete(node)
       dirtyMenus.delete(node)
       options?.onFree?.(node)
@@ -637,6 +646,24 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     }
   }
 
+  // Deletes the nodes freed since the last turn of the event loop.
+  const doomed: Array<Obj> = []
+  const reap = (): void => {
+    for (const node of doomed.splice(0)) {
+      // Qt deletes a node's children with it, and NodeGui then clears their
+      // wrappers: one freed along with its parent is already gone.
+      if ((node as { native?: unknown }).native != null) node.delete()
+    }
+  }
+
+  // A removed node is forgotten and taken off the screen now, and deleted on
+  // the next turn of the event loop. A handler's update is rendered before Qt
+  // has finished delivering the handler's event, so deleting now deletes the
+  // widget Qt is still delivering to (a clicked button its click removes), and
+  // Qt crashes when the handler returns. `QObject::deleteLater` is Qt's answer,
+  // but under qode it never deletes: an object is still there long after, even
+  // once Qt's events are processed. Qt runs deferred deletes when one of its
+  // own event loops returns, and qode's events are pumped from Node's.
   const free = (node: Obj): void => {
     forget(node)
     if (node instanceof QMainWindow) {
@@ -645,7 +672,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       node.close()
     }
     if (node instanceof QSystemTrayIcon) node.hide()
-    node.delete()
+    if (doomed.push(node) === 1) setTimeout(reap, 0)
   }
 
   return {
