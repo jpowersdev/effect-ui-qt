@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.4
+
+### Patch Changes
+
+- [#15](https://github.com/jpowersdev/effect-ui-qt/pull/15) [`a30503e`](https://github.com/jpowersdev/effect-ui-qt/commit/a30503e8afd3250d10b20a2a845dc13a862239d3) Thanks [@jpowersdev](https://github.com/jpowersdev)! - The README's quick start says what each system needs: nothing beyond Node.js and npm on macOS and Windows, and a few system libraries on Debian or Ubuntu. Its development setup now covers macOS, with or without Nix.
+
 ## 0.1.3
 
 ### Patch Changes
