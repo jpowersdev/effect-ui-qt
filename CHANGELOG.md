@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.2
+
+### Patch Changes
+
+- [#5](https://github.com/jpowersdev/effect-ui-qt/pull/5) [`9565d10`](https://github.com/jpowersdev/effect-ui-qt/commit/9565d1011317ef6c88abe07c1579803a047d94a4) Thanks [@jpowersdev](https://github.com/jpowersdev)! - The README is rewritten as the package's front page: what the host is for, a quick start, the examples, and which systems CI covers (Linux, macOS and Windows). The package has a new logo.
+
 ## 0.1.1
 
 ### Patch Changes
