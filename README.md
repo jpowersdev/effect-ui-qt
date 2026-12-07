@@ -97,13 +97,14 @@ sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-
 | | |
 | --- | --- |
 | ![Notes](docs/notes-plasma.png) | ![Gallery](docs/gallery-plasma.png) |
-| **Notes** (`pnpm notes`): menus, file dialogs, JSON on disk, drag and drop | **Gallery** (`pnpm gallery`): tabs, radios, spin boxes, dates, tables, trees, pointer events |
+| **[Notes](examples/notes)** (`pnpm notes`): menus, file dialogs, JSON on disk, drag and drop | **[Gallery](examples/gallery)** (`pnpm gallery`): tabs, radios, spin boxes, dates, tables, trees, pointer events |
 | ![Showcase](docs/showcase-plasma.png) | ![Counter](docs/counter-plasma.png) |
-| **Showcase** (`pnpm showcase`): shortcuts, close veto, Commands, bound children, hot reload | **Counter** (`pnpm example`): a controlled field and the window title |
+| **[Showcase](examples/showcase)** (`pnpm showcase`): shortcuts, close veto, Commands, bound children, hot reload | **[Counter](examples/counter)** (`pnpm example`): a controlled field and the window title |
 
-Two more have their own READMEs: [checklist](examples/desktop), the app CI runs on all three
-systems, and [tasks](examples/tasks), whose logic is shared with a React Native app. The
-screenshots are from KDE Plasma. To run the examples, see [Development](#development).
+Two more: [checklist](examples/desktop), the app CI runs on all three systems, and
+[tasks](examples/tasks), whose logic is shared with a React Native app. Each example's folder
+has a README. The screenshots are from KDE Plasma. To run the examples, see
+[Development](#development).
 
 ## Vocabulary
 

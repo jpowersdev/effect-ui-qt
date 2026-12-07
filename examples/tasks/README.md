@@ -3,7 +3,7 @@
 A small task list whose logic is written once and shown by two hosts: Qt on the desktop, and
 React Native (through Expo) on Android.
 
-![The tasks app's Qt window on KDE Plasma](../../docs/tasks-plasma.png)
+![The tasks app on the Qt desktop and on Android](../../docs/tasks-two-hosts.png)
 
 ```
 shared/Tasks.ts        the Model, messages and update: no host import

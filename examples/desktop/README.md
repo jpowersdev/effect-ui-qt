@@ -4,6 +4,8 @@ A small packing checklist that uses `@jpowersdev/effect-ui-qt` the way an app ou
 repository does: it imports the package by name, and gets stock NodeGui from npm, which
 downloads its own Qt and qode.
 
+![The checklist on Linux, macOS and Windows](../../docs/three-desktops.png)
+
 ```sh
 npm install
 npx qode main.ts     # opens the window
