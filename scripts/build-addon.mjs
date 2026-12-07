@@ -1,13 +1,15 @@
-// Compiles NodeGui's native addon against the Qt from the flake's dev shell
-// (QT_INSTALL_DIR), in place of the prebuilt binary its install script
-// downloads, which links a generic Qt build.
+// Compiles NodeGui's native addon against the Qt in QT_INSTALL_DIR (the flake's,
+// or on macOS the one NodeGui downloads), in place of the prebuilt binary its
+// install script downloads, which lacks the patch.
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
 if (!process.env.QT_INSTALL_DIR) {
-  console.error("QT_INSTALL_DIR is unset. Run this inside `nix develop`.")
+  console.error(
+    "QT_INSTALL_DIR is unset. Run this inside `nix develop`, or follow the README's \"Setup on macOS without Nix\"."
+  )
   process.exit(1)
 }
 

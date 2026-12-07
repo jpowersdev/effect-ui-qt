@@ -86,11 +86,18 @@ npx qode main.ts
 NodeGui's install downloads Qt and `qode` for your system. qode is NodeGui's build of Node 24
 that runs Qt's event loop: start apps with it rather than node. It runs TypeScript directly.
 
-On Debian or Ubuntu, Qt also needs a few system libraries:
+### What each system needs
 
-```sh
-sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-```
+All of them need Node.js and npm for the install. Beyond that:
+
+- **macOS:** nothing else. NodeGui downloads prebuilt binaries, so there's no separate Qt to
+  install and nothing to compile. CI runs this on Apple silicon.
+- **Windows:** nothing else, for the same reason. CI runs this on x64.
+- **Debian or Ubuntu:** a few system libraries Qt loads:
+
+  ```sh
+  sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+  ```
 
 ## Examples
 
@@ -258,7 +265,60 @@ specifics apply:
   leaves hiding them to the app: draw each screen in `s.el("view").prop("visible", !covered)`.
 - `QT_HOST_TRACE=1` logs every structural call the renderer makes on the host.
 
-## The NodeGui patch
+## Development
+
+The repository's dev setup is a Nix flake, for Linux (`x86_64-linux`) and macOS on Apple
+silicon (`aarch64-darwin`).
+
+### Setup
+
+```sh
+nix develop          # or direnv: `use flake`
+pnpm install
+pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
+pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
+pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
+pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
+pnpm example         # the small counter
+pnpm tasks           # the Qt half of the tasks example
+pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
+```
+
+The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase` and `qtsvg`, plus `qtwayland`
+on Linux) and `qode`, which it packages from NodeGui's release binary. On Linux it patches
+qode with `autoPatchelf`. The macOS binary needs only system libraries, so it's used as it is.
+NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
+`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt. On Linux these include
+Breeze and `plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run
+qode through `$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a
+downloaded binary. `nix develop .#android`, for the Expo half of the tasks example, is
+Linux-only.
+
+### Setup on macOS without Nix
+
+Without Nix, NodeGui's own scripts download Qt and qode, and the patched add-on is built
+against that Qt. You need Node 24, pnpm, CMake (`brew install cmake`) and the Xcode command line
+tools (`xcode-select --install`).
+
+```sh
+pnpm install
+# NodeGui's install scripts are off, so run its downloads by hand:
+node node_modules/@nodegui/nodegui/scripts/setupMiniQt.js     # Qt 6.10 into NodeGui's miniqt/
+node -e 'require(require.resolve("@nodegui/qode/install.js", { paths: [require.resolve("@nodegui/nodegui")] }))'
+export QT_INSTALL_DIR="$PWD/node_modules/@nodegui/nodegui/miniqt/6.10.2/macos"
+export QODE="$PWD/node_modules/.bin/qode"
+pnpm build:addon     # compiles the patched add-on against the downloaded Qt
+pnpm gallery         # or any of the scripts in Setup
+pnpm test
+```
+
+Both downloads are cached in `~/Library/Caches`, so a fresh `pnpm install` repeats them
+quickly. Set `QT_INSTALL_DIR` and `QODE` in each new shell, or in an `.envrc`. The add-on links
+to Qt's frameworks inside `node_modules`, so after deleting `node_modules` run all the steps
+again. The Qt version in the path follows NodeGui's `config/qtConfig.js`, so update the path when
+NodeGui moves to a new Qt.
+
+### The NodeGui patch
 
 `patches/@nodegui__nodegui.patch` (applied by pnpm on install, then built by
 `pnpm build:addon`) adds bindings and fixes bugs in NodeGui 0.74.2:
@@ -294,32 +354,6 @@ for the bugs, so the package works on stock NodeGui. Without the patch, an app l
 To get the patch in your own app, copy `patches/@nodegui__nodegui.patch` into it, declare it
 under `patchedDependencies`, and build NodeGui's add-on from source, since the prebuilt one
 lacks the new bindings. The plan is to send the bindings and fixes upstream.
-
-## Development
-
-The repository's dev setup is a Nix flake. Elsewhere, NodeGui's own install scripts download
-Qt and qode, but the scripts here assume the flake's shell.
-
-### Setup (NixOS)
-
-```sh
-nix develop          # or direnv: `use flake`
-pnpm install
-pnpm build:addon     # compiles NodeGui's addon against nixpkgs' Qt 6
-pnpm notes           # a small app: menus, file dialogs, JSON on disk, drag and drop
-pnpm gallery         # tabs, groups, radios, spin boxes, dates, tables, trees, pointer events
-pnpm showcase        # the basics, shortcuts, close veto, commands, bound children
-pnpm example         # the small counter
-pnpm tasks           # the Qt half of the tasks example
-pnpm test            # vitest under qode: TestHost logic tests and offscreen Qt tests
-```
-
-The flake provides Node 24, pnpm, CMake, nixpkgs' Qt 6 (`qtbase`, `qtsvg`, `qtwayland`) and
-`qode`, which it packages from NodeGui's release binary and patches with `autoPatchelf`.
-NodeGui's install scripts are off (`pnpm-workspace.yaml`), so it downloads neither Qt nor qode.
-`QT_PLUGIN_PATH` covers only plugins built against the shell's Qt, including Breeze and
-`plasma-integration`, so Plasma's style, colours and fonts apply. pnpm scripts run qode through
-`$QODE`, because NodeGui's own `qode` wrapper in `node_modules/.bin` expects a downloaded binary.
 
 ### Building
 
@@ -371,6 +405,6 @@ path from its widget up. Switching is one function (`along` in `QtHost.ts`).
 - `examples/`: `notes`, `gallery`, `showcase`, `counter`, `tasks` (Qt and React Native) and
   `desktop` (the checklist CI runs on three systems)
 - `test/`: the test suite
-- `flake.nix`: the dev shell and the patched `qode`
+- `flake.nix`: the dev shells and the `qode` package
 - `tsconfig.build.json`: the `pnpm build` settings
 - `.changeset/`, `.github/workflows/`: releases and CI
