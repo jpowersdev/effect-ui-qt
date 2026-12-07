@@ -19,8 +19,8 @@ The host's everyday features in one window.
 
 ## Run it
 
-From the repository root, in the flake's dev shell (see the main README's
-[Development](../../README.md#development) section):
+From the repository root, in the flake's dev shell (see
+[Setup](https://jpowersdev.github.io/effect-ui-qt/development/setup/)):
 
 ```sh
 pnpm showcase

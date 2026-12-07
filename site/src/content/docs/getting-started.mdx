@@ -1,0 +1,108 @@
+---
+title: "Getting started"
+description: "Install the package, write a counter, and run it with qode on Linux, macOS or Windows."
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components"
+
+effect-ui-qt is a host for [Effect UI](https://ui.effect.website/): it renders components as
+Qt 6 widgets through [NodeGui](https://nodegui.org/). It needs `effect` 4.2 or later, which
+includes Effect UI as `effect/ui`.
+
+## Install
+
+Start from a folder with a `package.json` whose `type` is `module`:
+
+<Tabs syncKey="pkg">
+  <TabItem label="npm">
+
+```sh
+npm init -y && npm pkg set type=module
+npm install @jpowersdev/effect-ui-qt effect @nodegui/nodegui
+```
+
+npm may warn that `@nodegui/nodegui` and `@nodegui/qode` have install scripts nobody approved.
+It still runs them, and they are what download Qt and qode.
+
+  </TabItem>
+  <TabItem label="pnpm">
+
+```sh
+pnpm init && pnpm pkg set type=module
+pnpm add --allow-build=@nodegui/nodegui --allow-build=@nodegui/qode @jpowersdev/effect-ui-qt effect @nodegui/nodegui
+```
+
+pnpm skips dependencies' install scripts unless they're allowed. NodeGui's download Qt and
+qode, so allow those two. pnpm records the choice in `pnpm-workspace.yaml`.
+
+  </TabItem>
+</Tabs>
+
+NodeGui's install downloads Qt and `qode` for your system. qode is NodeGui's build of Node 24
+that runs Qt's event loop: start apps with it rather than node. It runs TypeScript directly.
+
+## A counter
+
+```ts
+// main.ts
+import { Effect, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
+
+const Msg = UiSchema.TaggedEnum({ Incremented: {}, Decremented: {}, Quit: {} })
+
+const Counter = Qt.component({ name: "Counter", model: Schema.Number, message: Msg }).make({
+  init: () => 0,
+  update: {
+    Incremented: ($) => $.model + 1,
+    Decremented: ($) => $.model - 1,
+    Quit: ($) => $.run(QtCommand.quit())
+  },
+  subscriptions: () => [QtSubscription.shortcuts([{ keys: "Ctrl+Q", message: Msg.Quit() }])],
+  view: (h, count) =>
+    h.view.style({ flexDirection: "row", alignItems: "center", padding: 24 }).children(
+      h.button.on("clicked", Msg.Decremented()).children("−"),
+      h.text.style({ fontSize: 32, marginLeft: 16, marginRight: 16 }).children(String(count)),
+      h.button.on("clicked", Msg.Incremented()).children("+")
+    )
+})
+
+QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } }).pipe(Effect.runFork)
+```
+
+```sh
+npx qode main.ts
+```
+
+A window opens with the count between two buttons. Ctrl+Q quits.
+
+## What each system needs
+
+All of them need Node.js and a package manager for the install. Beyond that:
+
+- **macOS:** nothing else. NodeGui downloads prebuilt binaries, so there's no separate Qt to
+  install and nothing to compile. CI runs this on Apple silicon.
+- **Windows:** nothing else, for the same reason. CI runs this on x64.
+- **Debian or Ubuntu:** a few system libraries Qt loads:
+
+  ```sh
+  sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+  ```
+
+## Status
+
+**It works, and it's early.** Effect UI itself is still unstable, so a change there can force a
+breaking change here. Every API is `@stability experimental`, as Effect UI's are.
+
+- CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
+  test suite on Linux. Day-to-day development happens on NixOS with KDE Plasma, so the other
+  systems see less use.
+- An app that installs the package gets stock NodeGui, which works with a few limits. This
+  repository develops against a patched one: see
+  [The NodeGui patch](/effect-ui-qt/development/nodegui-patch/).
+
+## Next
+
+- [Vocabulary](/effect-ui-qt/guides/vocabulary/): the tags, their events, and styles.
+- [Examples](/effect-ui-qt/examples/): the example apps.
+- [API reference](/effect-ui-qt/api/): every export.

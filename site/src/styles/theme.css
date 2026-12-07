@@ -1,0 +1,12 @@
+/* Greyscale accents, like the logo. */
+:root {
+  --sl-color-accent-low: #27272a;
+  --sl-color-accent: #a1a1aa;
+  --sl-color-accent-high: #f4f4f5;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e4e4e7;
+  --sl-color-accent: #3f3f46;
+  --sl-color-accent-high: #18181b;
+}

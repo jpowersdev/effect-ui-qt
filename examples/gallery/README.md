@@ -13,8 +13,8 @@ A tour of the widgets beyond the basics, on three tabs.
 
 ## Run it
 
-From the repository root, in the flake's dev shell (see the main README's
-[Development](../../README.md#development) section):
+From the repository root, in the flake's dev shell (see
+[Setup](https://jpowersdev.github.io/effect-ui-qt/development/setup/)):
 
 ```sh
 pnpm gallery
