@@ -18,7 +18,7 @@ A small notes app.
 ## Run it
 
 From the repository root, in the flake's dev shell (see
-[Setup](https://jpowersdev.github.io/effect-ui-qt/development/setup/)):
+[CONTRIBUTING.md](../../CONTRIBUTING.md)):
 
 ```sh
 pnpm notes

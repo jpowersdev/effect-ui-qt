@@ -15,8 +15,7 @@ export default defineConfig({
       sidebar: [
         { label: "Start here", items: ["getting-started", "examples"] },
         { label: "Guides", items: [{ autogenerate: { directory: "guides" } }] },
-        { label: "API reference", items: [{ autogenerate: { directory: "api" } }] },
-        { label: "Development", collapsed: true, items: [{ autogenerate: { directory: "development" } }] }
+        { label: "API reference", items: [{ autogenerate: { directory: "api" } }] }
       ]
     })
   ],

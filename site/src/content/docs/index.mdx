@@ -2,8 +2,9 @@
 title: "effect-ui-qt"
 description: "A desktop host for Effect UI. Linux, macOS and Windows apps from one codebase, rendered with Qt 6 through NodeGui."
 template: splash
+editUrl: false
 hero:
-  tagline: A desktop host for Effect UI. Linux, macOS and Windows apps, next to your web and mobile apps, rendered with Qt 6 through NodeGui.
+  tagline: Desktop apps for Linux, macOS and Windows with Effect UI, rendered with Qt 6.
   image:
     file: ../../../../assets/icon.svg
   actions:
@@ -18,30 +19,3 @@ hero:
       icon: external
       variant: minimal
 ---
-
-import { Card, CardGrid } from "@astrojs/starlight/components"
-
-![The same checklist app on Linux, macOS and Windows](../../../../docs/three-desktops.png)
-
-<CardGrid>
-  <Card title="One codebase, three desktops" icon="laptop">
-    CI runs the [checklist example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/desktop)
-    on Linux, macOS and Windows, installed from the package as your app would be.
-  </Card>
-  <Card title="Logic shared with your other apps" icon="puzzle">
-    A component's Model and update can be written once and given a view per host. The
-    [tasks example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/tasks) shares
-    its logic with a React Native app.
-  </Card>
-  <Card title="The desktop's own features" icon="setting">
-    Menu bars, context menus, file and message dialogs, tray icons, extra windows, shortcuts,
-    the clipboard and drag and drop.
-  </Card>
-  <Card title="Tests two ways" icon="approve-check">
-    `QtPlay` drives a component on Effect UI's `TestHost`, with no Qt. `QtTest` mounts it on
-    real widgets offscreen, then clicks, types and picks as a user does.
-  </Card>
-</CardGrid>
-
-This is a community package. It isn't made or endorsed by the Effect team, and its logo is
-only a nod to Effect's.

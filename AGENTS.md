@@ -1,5 +1,5 @@
 This is `@jpowersdev/effect-ui-qt`, a Qt 6 (NodeGui) host for Effect UI (`effect/ui`). Use `pnpm` from the
-repository root, inside `nix develop` (see [Setup](https://jpowersdev.github.io/effect-ui-qt/development/setup/)).
+repository root, inside `nix develop` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Layout
 
@@ -7,8 +7,8 @@ repository root, inside `nix develop` (see [Setup](https://jpowersdev.github.io/
 - Tests are in `test`. Examples are in `examples`.
 - `patches/@nodegui__nodegui.patch` patches NodeGui; `pnpm build:addon` compiles it.
 - Changesets are in `.changeset`.
-- The docs site is in `site` (Astro Starlight). Guides are Markdown in `site/src/content/docs`; the API pages are
-  generated from the JSDoc.
+- Contributor docs are in `CONTRIBUTING.md`. The docs site is in `site` (Astro Starlight): guides are Markdown in
+  `site/src/content/docs`, and the API pages are generated from the JSDoc.
 
 ## Documentation
 

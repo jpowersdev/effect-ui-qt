@@ -89,17 +89,12 @@ node. macOS and Windows need nothing else; Debian and Ubuntu need a few system l
 
 ## Documentation
 
-The [docs site](https://jpowersdev.github.io/effect-ui-qt/) has:
-
-- **[Getting started](https://jpowersdev.github.io/effect-ui-qt/getting-started/)**: install, a first app, what each system needs.
-- **Guides**: [Vocabulary](https://jpowersdev.github.io/effect-ui-qt/guides/vocabulary/) (the tags, their events and styles),
-  [Commands and Subscriptions](https://jpowersdev.github.io/effect-ui-qt/guides/commands-and-subscriptions/),
-  [Hot reload](https://jpowersdev.github.io/effect-ui-qt/guides/hot-reload/), [Testing](https://jpowersdev.github.io/effect-ui-qt/guides/testing/), and
-  [Query, RouterStack and tracing](https://jpowersdev.github.io/effect-ui-qt/guides/query-routing-tracing/).
-- **[API reference](https://jpowersdev.github.io/effect-ui-qt/api/)**: every export, generated from its JSDoc.
-- **[Examples](https://jpowersdev.github.io/effect-ui-qt/examples/)**: notes, gallery, showcase, counter, checklist and tasks.
-- **[Development](https://jpowersdev.github.io/effect-ui-qt/development/setup/)**: working on this repository, with Nix on Linux
-  and macOS or without it on macOS, and [the NodeGui patch](https://jpowersdev.github.io/effect-ui-qt/development/nodegui-patch/).
+- [Getting started](https://jpowersdev.github.io/effect-ui-qt/getting-started/)
+- [Guides](https://jpowersdev.github.io/effect-ui-qt/guides/elements/): elements and styles, inputs, data views, menus and windows, keyboard and mouse,
+  Commands and Subscriptions, testing, hot reload, Query and RouterStack
+- [API reference](https://jpowersdev.github.io/effect-ui-qt/api/)
+- [Examples](https://jpowersdev.github.io/effect-ui-qt/examples/)
+- [Contributing](CONTRIBUTING.md): working on this repository, and the NodeGui patch
 
 ## Status
 
@@ -107,7 +102,7 @@ The [docs site](https://jpowersdev.github.io/effect-ui-qt/) has:
 breaking change here. It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
 CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
 test suite on Linux. An app gets stock NodeGui, which works with a few limits; this repository
-develops against [a patched one](https://jpowersdev.github.io/effect-ui-qt/development/nodegui-patch/).
+develops against [a patched one](CONTRIBUTING.md#the-nodegui-patch).
 
 ## License
 

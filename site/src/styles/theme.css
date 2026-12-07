@@ -10,3 +10,25 @@
   --sl-color-accent: #3f3f46;
   --sl-color-accent-high: #18181b;
 }
+
+/* The home page is only its hero: logo, title, tagline and links, centred in the window. */
+.hero {
+  grid-template-columns: 100%;
+  justify-items: center;
+  min-height: calc(100vh - var(--sl-nav-height) - 8rem);
+  align-content: center;
+  padding-block: 0;
+}
+.hero > img {
+  order: 0;
+  width: 6rem;
+}
+.hero .stack {
+  text-align: center;
+}
+.hero .copy {
+  align-items: center;
+}
+.hero .actions {
+  justify-content: center;
+}
