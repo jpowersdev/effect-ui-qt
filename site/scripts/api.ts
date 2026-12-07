@@ -184,7 +184,7 @@ const renderApi = (api: Api): string => {
 
 fs.rmSync(out, { recursive: true, force: true })
 
-const indexRows: Array<string> = []
+const indexRows: Array<{ readonly testing: boolean; readonly row: string }> = []
 modules.forEach((moduleName, order) => {
   const file = model.files.find((f) => f.file === `src/${pageOf(moduleName)}.ts`)
   const prose = file?.moduleJSDoc ? moduleProse(file.moduleJSDoc.raw) : ""
@@ -214,9 +214,10 @@ modules.forEach((moduleName, order) => {
   fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.writeFileSync(target, body)
   const count = [...categories.values()].reduce((n, apis) => n + apis.length, 0)
-  indexRows.push(
-    `| [${shortName(moduleName)}](${base}/${urlPathOf(moduleName)}/) | \`${moduleName.replace(`/${pageOf(moduleName)}`, pageOf(moduleName).startsWith("testing/") ? "/testing" : "")}\` | ${count} | ${firstSentence(prose)} |`
-  )
+  indexRows.push({
+    testing: pageOf(moduleName).startsWith("testing/"),
+    row: `| [${shortName(moduleName)}](${base}/${urlPathOf(moduleName)}/) | ${count} | ${firstSentence(prose)} |`
+  })
 })
 
 fs.writeFileSync(
@@ -229,9 +230,14 @@ fs.writeFileSync(
     "tableOfContents: false",
     "---",
     "",
-    "| Module | Import from | Exports | |",
-    "| --- | --- | --- | --- |",
-    ...indexRows,
+    ...[false, true].flatMap((testing) => [
+      `## \`${pkg}${testing ? "/testing" : ""}\``,
+      "",
+      "| Module | Exports | |",
+      "| --- | --- | --- |",
+      ...indexRows.filter((r) => r.testing === testing).map((r) => r.row),
+      ""
+    ]),
     ""
   ].join("\n")
 )
