@@ -1,6 +1,6 @@
 # Counter
 
-The smallest example: a number, two buttons and a text field.
+A number, two buttons and a text field.
 
 ![The counter on KDE Plasma](../../docs/counter-plasma.png)
 

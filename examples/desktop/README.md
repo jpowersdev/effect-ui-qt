@@ -1,4 +1,4 @@
-# Checklist: one app on Linux, macOS and Windows
+# Checklist
 
 A small packing checklist that uses `@jpowersdev/effect-ui-qt` the way an app outside this
 repository does: it imports the package by name, and gets stock NodeGui from npm, which

@@ -1,6 +1,6 @@
 # Showcase
 
-The host's everyday features in one window, and the example to edit while it runs.
+The host's everyday features in one window.
 
 ![The showcase on KDE Plasma](../../docs/showcase-plasma.png)
 

@@ -1,4 +1,4 @@
-# Tasks: one app, two hosts
+# Tasks
 
 A small task list whose logic is written once and shown by two hosts: Qt on the desktop, and
 React Native (through Expo) on Android.

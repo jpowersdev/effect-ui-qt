@@ -1,6 +1,6 @@
 # Notes
 
-A small notes app, and the example closest to a real desktop program.
+A small notes app.
 
 ![The notes app on KDE Plasma](../../docs/notes-plasma.png)
 
