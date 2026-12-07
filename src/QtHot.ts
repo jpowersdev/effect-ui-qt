@@ -20,7 +20,7 @@
  * use the new copies, and importers keep the first ones.
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -36,7 +36,13 @@ const swapKey = Symbol.for("effect/ui/hot/swap")
 type Exports = Readonly<Record<string, unknown>>
 type Swap = (first: Exports, next: Exports, names: ReadonlyArray<string>) => boolean
 
-/** What a reload did. */
+/**
+ * What a reload did: `"swapped"`, `"restart"`, `"inactive"` or `"failed"`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export type Outcome =
   /** The window took the new code. */
   | "swapped"
@@ -47,10 +53,24 @@ export type Outcome =
   /** The new code failed to load, such as with a syntax error. */
   | "failed"
 
+/**
+ * Options for {@link watch} and {@link layer}.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Options {
-  /** File extensions to reload. Defaults to `.ts`, `.mts`, `.js` and `.mjs`. */
+  /**
+   * File extensions to reload.
+   *
+   * @default [".ts", ".mts", ".js", ".mjs"]
+   */
   readonly extensions?: ReadonlyArray<string> | undefined
-  /** Hears each reload. Defaults to logging one line. */
+  /**
+   * Hears each reload, with the error when the new code failed to load.
+   * Defaults to logging one line to stderr.
+   */
   readonly onReload?: ((file: string, outcome: Outcome, error?: unknown) => void) | undefined
 }
 
@@ -70,8 +90,31 @@ const log = (file: string, outcome: Outcome, error?: unknown): void => {
 let generation = 0
 
 /**
- * Re-imports `file` and offers its exports to the swap hook. Useful on its
- * own from a custom watcher; {@link watch} calls it on each change.
+ * Re-imports a changed module and offers its component exports to Effect UI's
+ * swap hook, resolving with what happened.
+ *
+ * **When to use**
+ *
+ * Use when your own watcher or build step decides when a module changed,
+ * instead of {@link watch}.
+ *
+ * **Details**
+ *
+ * Resolves with `"inactive"` when no hot root is mounted, `"restart"` when
+ * the module exports no components or the swap declines, and `"swapped"`
+ * otherwise.
+ *
+ * **Gotchas**
+ *
+ * The promise rejects when the new code fails to load, such as with a syntax
+ * error: `reload` never resolves with `"failed"`, which only {@link watch}
+ * reports.
+ *
+ * @see {@link watch} to call it for each file that changes.
+ *
+ * @stability experimental
+ * @category hot reloading
+ * @since 0.1.0
  */
 export const reload = async (file: string | URL): Promise<Outcome> => {
   const url = typeof file === "string" ? pathToFileURL(file).href : file.href
@@ -90,8 +133,23 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
 }
 
 /**
- * Watches files or directories (recursively) for the life of the Scope and
+ * Watches files or directories, recursively, for the life of the Scope and
  * hot-reloads each module that changes.
+ *
+ * **Details**
+ *
+ * Only files with one of `extensions` reload, and names that start with a
+ * dot, as editors' temporary files do, are skipped. A file reloads 50ms after
+ * its last change, so an editor's several writes count as one, and a file
+ * deleted in that time is skipped. Each reload's {@link Outcome} goes to
+ * `onReload`.
+ *
+ * @see {@link layer} to provide it beside `QtHost.run`.
+ * @see {@link reload} to reload one module by hand.
+ *
+ * @stability experimental
+ * @category hot reloading
+ * @since 0.1.0
  */
 export const watch = (
   paths: ReadonlyArray<string | URL>,
@@ -138,6 +196,26 @@ export const watch = (
       })
   )
 
-/** {@link watch} as a Layer: provide it beside `QtHost.run` in development. */
+/**
+ * Layer that runs {@link watch} for its lifetime.
+ *
+ * **When to use**
+ *
+ * Use when developing an app, provided beside `QtHost.run`, so the window
+ * takes code changes without restarting.
+ *
+ * **Example** (Hot-reloading an app's directory)
+ *
+ * ```ts
+ * QtHost.run(App, {}).pipe(
+ *   Effect.provide(QtHot.layer([new URL(".", import.meta.url)])),
+ *   Effect.runFork
+ * )
+ * ```
+ *
+ * @stability experimental
+ * @category layers
+ * @since 0.1.0
+ */
 export const layer = (paths: ReadonlyArray<string | URL>, options?: Options | undefined): Layer.Layer<never> =>
   Layer.effectDiscard(watch(paths, options))

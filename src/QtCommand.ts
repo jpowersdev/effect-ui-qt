@@ -1,9 +1,16 @@
 /**
- * Commands that act on Qt widgets through refs, on the clipboard and on the
- * window. Each resolves on the host, so a component's `update` stays pure.
+ * Imperative Commands for the Qt host: `focus`, `blur`, `scrollTo`,
+ * `scrollBy` and `measure` on widgets named by refs, `writeClipboardText` and
+ * `readClipboardText`, `quit`, and the desktop's dialogs (`openFile`,
+ * `openFiles`, `saveFile`, `chooseDirectory` and `messageBox`).
+ *
+ * Commands run through `Qt.Host` and `Renderer.Refs`, both framework
+ * services, so issuing them from a component's `update` adds no requirements
+ * to it. `QtHost` provides the real host; `TestQtEvents.layer` provides one
+ * that records what was asked of it.
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import * as Command from "effect/ui/Command"
 import * as Component from "effect/ui/Component"
@@ -15,7 +22,14 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Qt from "./Qt.ts"
 
-/** Whether the ref pointed at a mounted widget. */
+/**
+ * Result of ref Commands that perform an action: whether the ref named a
+ * mounted widget, so the action ran.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Found {
   readonly found: boolean
 }
@@ -41,21 +55,39 @@ const found = <N>(
 ): Effect.Effect<Found, never, Renderer.Refs | Qt.Host> =>
   Effect.map(withNode(ref, f), (done): Found => ({ found: Option.isSome(done) }))
 
-/** The Command definition behind {@link focus}. */
+/**
+ * The Command definition behind {@link focus}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const Focus: Command.Factory<{ readonly ref: Renderer.Ref<any> }, Found> = Command.make(
   "QtCommand.focus",
   { args: { ref: Renderer.Ref } },
   ({ ref }) => found(ref, (host, node) => host.focus(node as NG.QWidget))
 )
 
-/** The Command definition behind {@link blur}. */
+/**
+ * The Command definition behind {@link blur}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const Blur: Command.Factory<{ readonly ref: Renderer.Ref<any> }, Found> = Command.make(
   "QtCommand.blur",
   { args: { ref: Renderer.Ref } },
   ({ ref }) => found(ref, (host, node) => host.blur(node as NG.QWidget))
 )
 
-/** The Command definition behind {@link scrollTo}. */
+/**
+ * The Command definition behind {@link scrollTo}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const ScrollTo: Command.Factory<
   { readonly ref: Renderer.Ref<any>; readonly position: Qt.ScrollPosition },
   Found
@@ -65,7 +97,13 @@ export const ScrollTo: Command.Factory<
   ({ position, ref }) => found(ref, (host, node) => host.scrollTo(node as NG.QScrollArea, position))
 )
 
-/** The Command definition behind {@link scrollBy}. */
+/**
+ * The Command definition behind {@link scrollBy}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const ScrollBy: Command.Factory<
   { readonly ref: Renderer.Ref<any>; readonly delta: Qt.ScrollPosition },
   Found
@@ -75,14 +113,26 @@ export const ScrollBy: Command.Factory<
   ({ delta, ref }) => found(ref, (host, node) => host.scrollBy(node as NG.QScrollArea, delta))
 )
 
-/** The Command definition behind {@link measure}. */
+/**
+ * The Command definition behind {@link measure}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const Measure: Command.Factory<{ readonly ref: Renderer.Ref<any> }, Option.Option<Qt.Rect>> = Command.make(
   "QtCommand.measure",
   { args: { ref: Renderer.Ref } },
   ({ ref }) => withNode(ref, (host, node) => host.measure(node as NG.QWidget))
 )
 
-/** The Command definition behind {@link quit}. */
+/**
+ * The Command definition behind {@link quit}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const Quit: Command.Factory<{}, Component.Noop> = Command.make(
   "QtCommand.quit",
   { args: {} },
@@ -93,7 +143,13 @@ export const Quit: Command.Factory<{}, Component.Noop> = Command.make(
     })
 )
 
-/** The Command definition behind {@link writeClipboardText}. */
+/**
+ * The Command definition behind {@link writeClipboardText}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const WriteClipboardText: Command.Factory<
   { readonly text: string; readonly mode: Qt.ClipboardMode },
   Component.Noop
@@ -107,26 +163,67 @@ export const WriteClipboardText: Command.Factory<
     })
 )
 
-/** The Command definition behind {@link readClipboardText}. */
+/**
+ * The Command definition behind {@link readClipboardText}.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const ReadClipboardText: Command.Factory<{ readonly mode: Qt.ClipboardMode }, string> = Command.make(
   "QtCommand.readClipboardText",
   { args: { mode: ClipboardModeSchema } },
   ({ mode }) => Qt.Host.useSync((host) => host.readClipboard(mode))
 )
 
-/** Gives the ref's widget keyboard focus. */
+/**
+ * Gives keyboard focus to the widget named by `ref`. `found` is `false` when
+ * the ref names no mounted widget, and nothing happens.
+ *
+ * **Example** (Focusing a field from a shortcut)
+ *
+ * ```ts
+ * const draftRef = Qt.ref("draft", "input")
+ *
+ * // In `update`, with `h.input.ref(draftRef)` in the view:
+ * PressedFocusDraft: ($) => $.run(QtCommand.focus(draftRef, ({ found }) => Msg.Focused({ found })))
+ * ```
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const focus = <N extends NG.QWidget, Msg>(
   ref: Renderer.Ref<N>,
   f: (result: Found) => Msg
 ): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> => Command.map(Focus.make({ ref }), f)
 
-/** Takes keyboard focus from the ref's widget. */
+/**
+ * Takes keyboard focus from the widget named by `ref`. `found` is `false`
+ * when the ref names no mounted widget.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const blur = <N extends NG.QWidget, Msg>(
   ref: Renderer.Ref<N>,
   f: (result: Found) => Msg
 ): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> => Command.map(Blur.make({ ref }), f)
 
-/** Scrolls a `scrollView` to `position` (a number is vertical). */
+/**
+ * Scrolls the `scrollView` named by `ref` to `position`, in pixels. A number
+ * sets the vertical position only; `{ x, y }` sets both.
+ *
+ * **Gotchas**
+ *
+ * Qt clamps the position to the scroll range, so a large number such as
+ * `1_000_000` scrolls to the end.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const scrollTo = <N extends NG.QScrollArea, Msg>(
   ref: Renderer.Ref<N>,
   position: Qt.ScrollPosition,
@@ -134,7 +231,14 @@ export const scrollTo = <N extends NG.QScrollArea, Msg>(
 ): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> =>
   Command.map(ScrollTo.make({ ref, position }), f)
 
-/** Scrolls a `scrollView` by `delta` (a number is vertical). */
+/**
+ * Scrolls the `scrollView` named by `ref` by `delta`, in pixels. A number
+ * scrolls vertically only; `{ x, y }` scrolls both ways.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const scrollBy = <N extends NG.QScrollArea, Msg>(
   ref: Renderer.Ref<N>,
   delta: Qt.ScrollPosition,
@@ -142,7 +246,14 @@ export const scrollBy = <N extends NG.QScrollArea, Msg>(
 ): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> =>
   Command.map(ScrollBy.make({ ref, delta }), f)
 
-/** The ref's widget's bounds relative to the window content, if mounted. */
+/**
+ * Measures the widget named by `ref`: its bounds in pixels, relative to the
+ * window's content. `Option.none()` when the ref names no mounted widget.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const measure = <N extends NG.QWidget, Msg>(
   ref: Renderer.Ref<N>,
   f: (rect: Option.Option<Qt.Rect>) => Msg
@@ -151,16 +262,47 @@ export const measure = <N extends NG.QWidget, Msg>(
   Msg
 > => Command.map(Measure.make({ ref }), f)
 
-/** Closes the window without asking `onCloseRequested`, ending `QtHost.run`. */
+/**
+ * Closes the window, ending `QtHost.run`. Unlike the user closing it, this
+ * doesn't ask `QtSubscription.onCloseRequested`, so it can't be refused.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const quit = (): Command.Issued<Component.Noop, never, Component.Noop, "Effect"> => Quit.make({})
 
-/** Puts `text` on the clipboard (or the primary selection). */
+/**
+ * Puts `text` on the clipboard, or on the primary selection with
+ * `mode: "selection"`.
+ *
+ * **Gotchas**
+ *
+ * The primary selection exists only on X11 and Wayland. Elsewhere Qt ignores
+ * a write to it.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const writeClipboardText = (
   text: string,
   mode: Qt.ClipboardMode = "clipboard"
 ): Command.Issued<Component.Noop, never, Component.Noop, "Effect"> => WriteClipboardText.make({ text, mode })
 
-/** Reads the clipboard's text (or the primary selection's). Empty when it holds none. */
+/**
+ * Reads the clipboard's text, or the primary selection's with
+ * `mode: "selection"`. The text is empty when the clipboard holds none.
+ *
+ * **Gotchas**
+ *
+ * The primary selection exists only on X11 and Wayland. Elsewhere reading it
+ * gives an empty string.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const readClipboardText = <Msg>(
   f: (text: string) => Msg,
   mode: Qt.ClipboardMode = "clipboard"
@@ -171,7 +313,14 @@ export const readClipboardText = <Msg>(
 // Dialogs
 // ---------------------------------------------------------------------------
 
-/** Options for the file dialog Commands. */
+/**
+ * Options for {@link openFile}, {@link openFiles}, {@link saveFile} and
+ * {@link chooseDirectory}.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface FileDialogOptions {
   readonly title?: string | undefined
   /** The directory, or file, it starts at. */
@@ -188,7 +337,15 @@ const FileDialogSchema = Schema.Struct({
   defaultSuffix: Schema.optional(Schema.String)
 })
 
-/** The Command definition behind the file dialogs. Resolves with the chosen paths. */
+/**
+ * The Command definition behind {@link openFile}, {@link openFiles},
+ * {@link saveFile} and {@link chooseDirectory}. Resolves with the chosen
+ * paths, empty when the user cancels.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const FileDialog: Command.Factory<{ readonly options: Qt.FileDialogOptions }, ReadonlyArray<string>> = Command
   .make(
     "QtCommand.fileDialog",
@@ -204,7 +361,14 @@ const MessageBoxSchema = Schema.Struct({
   buttons: Schema.Array(Schema.String)
 })
 
-/** The Command definition behind {@link messageBox}. Resolves with the clicked button's index. */
+/**
+ * The Command definition behind {@link messageBox}. Resolves with the clicked
+ * button's index, or `Option.none()` when the box closed without one.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const MessageBox: Command.Factory<{ readonly options: Qt.MessageBoxOptions }, Option.Option<number>> = Command
   .make(
     "QtCommand.messageBox",
@@ -218,8 +382,26 @@ export const MessageBox: Command.Factory<{ readonly options: Qt.MessageBoxOption
 const first = (paths: ReadonlyArray<string>): Option.Option<string> => Option.fromUndefinedOr(paths[0])
 
 /**
- * Asks for a file to open. `Option.none()` when the user cancels. Interrupting
- * the Command closes the dialog.
+ * Shows the desktop's file dialog to choose one existing file to open. The
+ * path is `Option.none()` when the user cancels.
+ *
+ * **Details**
+ *
+ * The dialog opens over the window the user is in: a `window` element's, or
+ * the main one. Interrupting the Command closes the dialog.
+ *
+ * **Example** (Opening a JSON file)
+ *
+ * ```ts
+ * QtCommand.openFile(
+ *   (path) => Option.match(path, { onNone: () => Msg.Cancelled(), onSome: (path) => Msg.Chose({ path }) }),
+ *   { title: "Open notes", filter: "JSON (*.json);;All files (*)" }
+ * )
+ * ```
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
  */
 export const openFile = <Msg>(
   f: (path: Option.Option<string>) => Msg,
@@ -227,7 +409,15 @@ export const openFile = <Msg>(
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "open" } }), (paths) => f(first(paths)))
 
-/** Asks for files to open. Empty when the user cancels. */
+/**
+ * Shows the desktop's file dialog to choose one or more existing files to
+ * open. The paths are empty when the user cancels. Interrupting the Command
+ * closes the dialog.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const openFiles = <Msg>(
   f: (paths: ReadonlyArray<string>) => Msg,
   options?: FileDialogOptions | undefined
@@ -235,8 +425,18 @@ export const openFiles = <Msg>(
   Command.map(FileDialog.make({ options: { ...options, mode: "openMany" } }), f)
 
 /**
- * Asks where to save a file; the desktop asks before replacing one.
- * `defaultSuffix` is added when the user types a name without one.
+ * Shows the desktop's file dialog to choose where to save a file. The path
+ * is `Option.none()` when the user cancels.
+ *
+ * **Details**
+ *
+ * The dialog asks before replacing an existing file. `defaultSuffix`, such as
+ * `"json"`, is added when the user types a name without one. Interrupting the
+ * Command closes the dialog.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
  */
 export const saveFile = <Msg>(
   f: (path: Option.Option<string>) => Msg,
@@ -244,7 +444,15 @@ export const saveFile = <Msg>(
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "save" } }), (paths) => f(first(paths)))
 
-/** Asks for a directory. */
+/**
+ * Shows the desktop's file dialog to choose a directory. The path is
+ * `Option.none()` when the user cancels. Interrupting the Command closes the
+ * dialog.
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
+ */
 export const chooseDirectory = <Msg>(
   f: (path: Option.Option<string>) => Msg,
   options?: FileDialogOptions | undefined
@@ -252,9 +460,14 @@ export const chooseDirectory = <Msg>(
   Command.map(FileDialog.make({ options: { ...options, mode: "directory" } }), (paths) => f(first(paths)))
 
 /**
- * Shows a message box and reports the button clicked, by its label.
- * `Option.none()` when it was closed without one. The first button is the
- * default; with two or more, the last is Escape's.
+ * Shows a message box and reports the button clicked, by its label, or
+ * `Option.none()` when it closed without one.
+ *
+ * **Details**
+ *
+ * The first button is the default. With two or more, the last is the one
+ * Escape picks. The box opens over the window the user is in, and
+ * interrupting the Command closes it.
  *
  * **Example** (Confirming a discard)
  *
@@ -264,6 +477,10 @@ export const chooseDirectory = <Msg>(
  *   (choice) => Msg.Answered({ discard: Option.contains(choice, "Discard") })
  * )
  * ```
+ *
+ * @stability experimental
+ * @category commands
+ * @since 0.1.0
  */
 export const messageBox = <const Buttons extends ReadonlyArray<string>, Msg>(
   options: Omit<Qt.MessageBoxOptions, "buttons"> & { readonly buttons: Buttons },

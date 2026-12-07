@@ -1,8 +1,9 @@
 /**
- * Key names and matching for Qt key events.
+ * Key names for Qt key codes, and a pure matcher that turns a table of key
+ * bindings into a handler for `keydown` or `QtSubscription.onKeyPress`.
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import type * as Qt from "./Qt.ts"
 
@@ -35,7 +36,13 @@ const named: Readonly<Record<number, string>> = {
 
 const F1 = 0x01000030
 
-/** Qt keyboard modifier bits. */
+/**
+ * Qt's keyboard modifier bits (`Qt::KeyboardModifier`), by name.
+ *
+ * @stability experimental
+ * @category constants
+ * @since 0.1.0
+ */
 export const Modifier = {
   shift: 0x02000000,
   ctrl: 0x04000000,
@@ -43,7 +50,31 @@ export const Modifier = {
   meta: 0x10000000
 } as const
 
-/** The lowercase name of a `Qt::Key` code: `"a"`, `"7"`, `"return"`, `"f5"`. */
+/**
+ * Returns the lowercase name of a `Qt::Key` code, the name `KeyPayload.key`
+ * carries.
+ *
+ * **Details**
+ *
+ * Printable keys are named by their lowercase character, function keys
+ * `f1` to `f35`, and other keys by name (`return`, `escape`, `pageup`). A code
+ * with no name becomes its hexadecimal form, such as `0x1001234`.
+ *
+ * **Example** (Naming key codes)
+ *
+ * ```ts import.meta.vitest
+ * import { QtKeyboard } from "@jpowersdev/effect-ui-qt"
+ *
+ * QtKeyboard.keyName(0x41) // => "a"
+ * QtKeyboard.keyName(0x01000004) // => "return"
+ * QtKeyboard.keyName(0x01000034) // => "f5"
+ * ```
+ *
+ * @see {@link keyCode} for the inverse.
+ * @stability experimental
+ * @category getters
+ * @since 0.1.0
+ */
 export const keyName = (code: number): string => {
   const name = named[code]
   if (name !== undefined) return name
@@ -56,7 +87,28 @@ const codes: Readonly<Record<string, number>> = Object.fromEntries(
   Object.entries(named).map(([code, name]) => [name, Number(code)])
 )
 
-/** The `Qt::Key` code of a lowercase key name: the inverse of {@link keyName}. */
+/**
+ * Returns the `Qt::Key` code of a lowercase key name.
+ *
+ * **Gotchas**
+ *
+ * Throws on a name that is neither a single character, `f` and a number, nor
+ * one of the names {@link keyName} returns.
+ *
+ * **Example** (Looking up a key code)
+ *
+ * ```ts import.meta.vitest
+ * import { QtKeyboard } from "@jpowersdev/effect-ui-qt"
+ *
+ * QtKeyboard.keyCode("escape") // => 0x01000000
+ * QtKeyboard.keyName(QtKeyboard.keyCode("q")) // => "q"
+ * ```
+ *
+ * @see {@link keyName} for the inverse.
+ * @stability experimental
+ * @category getters
+ * @since 0.1.0
+ */
 export const keyCode = (name: string): number => {
   const code = codes[name]
   if (code !== undefined) return code
@@ -66,14 +118,32 @@ export const keyCode = (name: string): number => {
   throw new Error(`Unknown key name: ${JSON.stringify(name)}`)
 }
 
-/** Modifier bits from key payload flags. */
+/**
+ * Combines a key payload's modifier flags into Qt's {@link Modifier} bits.
+ *
+ * @stability experimental
+ * @category converting
+ * @since 0.1.0
+ */
 export const modifierBits = (
   flags: { readonly ctrl?: boolean | undefined; readonly shift?: boolean | undefined; readonly alt?: boolean | undefined; readonly meta?: boolean | undefined }
 ): number =>
   (flags.ctrl ? Modifier.ctrl : 0) | (flags.shift ? Modifier.shift : 0) | (flags.alt ? Modifier.alt : 0) |
   (flags.meta ? Modifier.meta : 0)
 
-/** Builds a {@link Qt.KeyPayload} from a `QKeyEvent`'s parts. */
+/**
+ * Builds a key payload from a `QKeyEvent`'s key code, modifier bits, text and
+ * flags.
+ *
+ * **When to use**
+ *
+ * Use to build the payload a host or test sends with a key event, so handlers
+ * see the same `key` names and flags as for real input.
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const payload = (
   code: number,
   modifiers: number,
@@ -91,7 +161,20 @@ export const payload = (
   editable
 })
 
-/** A row of {@link match}: a key and its modifiers. */
+/**
+ * One row of a key table for {@link match}: a key name, its modifiers, and the
+ * message to send.
+ *
+ * **Details**
+ *
+ * `ctrl`, `alt` and `meta` default to `false` and must match exactly. `shift`
+ * is ignored unless set. `whileTyping` and `repeat` default to `false`, so a
+ * row skips keys typed into a text field and auto-repeated keys.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Binding<Msg> {
   readonly key: string
   readonly message: Msg
@@ -99,15 +182,58 @@ export interface Binding<Msg> {
   readonly shift?: boolean | undefined
   readonly alt?: boolean | undefined
   readonly meta?: boolean | undefined
-  /** Also match while a text field has focus. */
+  /**
+   * Also matches while a text field has focus.
+   *
+   * @default false
+   */
   readonly whileTyping?: boolean | undefined
+  /**
+   * Also matches auto-repeated key presses.
+   *
+   * @default false
+   */
   readonly repeat?: boolean | undefined
 }
 
 /**
- * A key handler from a table: the first matching row's message. Use it with
- * `keydown` or `QtSubscription.onKeyPress`. For application shortcuts prefer
- * `QtSubscription.shortcuts`, which uses Qt's own shortcut system.
+ * Turns a table of {@link Binding} rows into a key handler that returns the
+ * first matching row's message.
+ *
+ * **When to use**
+ *
+ * Use with an element's `keydown` handler or `QtSubscription.onKeyPress` for
+ * keys that belong to one view, such as arrows in a list.
+ *
+ * **Details**
+ *
+ * Rows are checked in order. A key whose `defaultPrevented` is set, or that no
+ * row matches, returns `undefined`.
+ *
+ * **Example** (Matching keys against a table)
+ *
+ * ```ts import.meta.vitest
+ * import { QtKeyboard } from "@jpowersdev/effect-ui-qt"
+ *
+ * const onKey = QtKeyboard.match([
+ *   { key: "up", message: "Previous" },
+ *   { key: "down", message: "Next" },
+ *   { key: "s", ctrl: true, message: "Save", whileTyping: true }
+ * ])
+ *
+ * const press = (code: number, flags: { ctrl?: boolean; editable?: boolean } = {}) =>
+ *   QtKeyboard.payload(code, QtKeyboard.modifierBits(flags), "", false, flags.editable ?? false)
+ *
+ * onKey(press(QtKeyboard.keyCode("down"))) // => "Next"
+ * onKey(press(QtKeyboard.keyCode("s"), { ctrl: true, editable: true })) // => "Save"
+ * onKey(press(QtKeyboard.keyCode("down"), { editable: true })) // => undefined
+ * ```
+ *
+ * @see `QtSubscription.shortcuts` for application-wide shortcuts, which go
+ * through Qt's own shortcut handling.
+ * @stability experimental
+ * @category combinators
+ * @since 0.1.0
  */
 export const match = <const Rows extends ReadonlyArray<Binding<unknown>>>(table: Rows) =>
 (key: Qt.KeyPayload & { readonly defaultPrevented?: boolean }): Rows[number]["message"] | undefined => {

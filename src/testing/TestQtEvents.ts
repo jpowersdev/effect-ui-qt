@@ -3,8 +3,12 @@
  * that records what Commands asked of it. For tests on `effect/ui`'s
  * `TestHost`, which need no Qt at all.
  *
+ * `QtPlay` makes its own when the test doesn't provide {@link layer}. Provide
+ * it to fire window events from the test, to see what Commands asked of the
+ * host, or to say what the user answers in a dialog.
+ *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import type * as NG from "@nodegui/nodegui"
 import * as Context from "effect/Context"
@@ -13,27 +17,76 @@ import * as Layer from "effect/Layer"
 import * as Qt from "../Qt.ts"
 import * as QtSubscription from "../QtSubscription.ts"
 
-/** Fires window events at the app's `QtSubscription`s. */
+/**
+ * Control interface for firing window events at the app's `QtSubscription`s
+ * in tests on `TestHost`.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
 export interface TestQtEvents {
-  /** A key the focused widget passed on. True when a listener prevented it. */
+  /**
+   * Fires a `keypress`, as a key the focused widget passed on to the window
+   * does. Returns whether a listener prevented it.
+   */
   readonly pressKey: (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">>) => boolean
+  /** Fires a `resize` with the window's new size. */
   readonly resize: (width: number, height: number) => void
+  /** Fires an `activation`, as the window gaining (`true`) or losing focus does. */
   readonly activate: (active: boolean) => void
-  /** The user asks to close the window. True when the app refused. */
+  /** Fires a `close`, as the user asking to close the window does. Returns whether the app refused. */
   readonly requestClose: () => boolean
-  /** Activates a `QtSubscription.shortcuts` key sequence. True when one listened. */
+  /**
+   * Activates a `QtSubscription.shortcuts` key sequence such as `"Ctrl+Q"`.
+   * Returns whether one shortcut listened; as in Qt, a sequence two shortcuts
+   * listen for activates neither.
+   */
   readonly pressShortcut: (keys: string) => boolean
+  /**
+   * Fires any window event, filling the fields `payload` leaves out with
+   * defaults. Returns whether a listener prevented it.
+   */
   readonly fire: <K extends keyof QtSubscription.WindowEvents>(
     event: K,
     payload: Partial<QtSubscription.WindowEvents[K]>
   ) => boolean
 }
 
+/**
+ * The {@link TestQtEvents} service, provided by {@link layer}.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
 export const TestQtEvents: Context.Service<TestQtEvents, TestQtEvents> = Context.Service<TestQtEvents>(
   "@jpowersdev/effect-ui-qt/testing/TestQtEvents"
 )
 
-/** A key payload with defaults: no modifiers, and a single character types itself. */
+/**
+ * Builds a key payload, filling the fields `details` leaves out.
+ *
+ * **Details**
+ *
+ * Each modifier, `repeat` and `editable` defaults to `false`. `text` defaults
+ * to the key itself when it is a single character, as the key types it, and
+ * to `""` otherwise.
+ *
+ * **Example** (Filling a key's fields)
+ *
+ * ```ts import.meta.vitest
+ * import { TestQtEvents } from "@jpowersdev/effect-ui-qt/testing"
+ *
+ * TestQtEvents.keyPayload("a").text // => "a"
+ * TestQtEvents.keyPayload("escape").text // => ""
+ * TestQtEvents.keyPayload("s", { ctrl: true }).ctrl // => true
+ * ```
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const keyPayload = (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">> | undefined): Qt.KeyPayload => ({
   key,
   text: details?.text ?? (key.length === 1 ? key : ""),
@@ -54,7 +107,33 @@ const defaults: { readonly [K in keyof QtSubscription.WindowEvents]: QtSubscript
 
 type Listener = (payload: any, preventDefault: () => void) => void
 
-/** Builds the fake: it is both the app's `GlobalEvents` and the test's handle. */
+/**
+ * Creates a fresh in-memory window event source: both the app's
+ * `QtSubscription.GlobalEvents` and the test's {@link TestQtEvents} handle.
+ *
+ * **When to use**
+ *
+ * Use to provide the events yourself, such as to share one source between
+ * services; {@link layer} provides one for a test.
+ *
+ * **Example** (Preventing a key)
+ *
+ * ```ts import.meta.vitest
+ * import { TestQtEvents } from "@jpowersdev/effect-ui-qt/testing"
+ *
+ * const events = TestQtEvents.make()
+ * events.listen("keypress", (payload, preventDefault) => {
+ *   if (payload.key === "escape") preventDefault()
+ * })
+ *
+ * events.pressKey("escape") // => true
+ * events.pressKey("a") // => false
+ * ```
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const make = (): QtSubscription.GlobalEvents & TestQtEvents => {
   const listeners = new Set<{ readonly event: string; readonly listener: Listener }>()
   const shortcuts = new Map<string, Set<() => void>>()
@@ -104,7 +183,14 @@ export const make = (): QtSubscription.GlobalEvents & TestQtEvents => {
   }
 }
 
-/** What a Command asked of the recording `Qt.Host`. */
+/**
+ * A call a Command made on the recording `Qt.Host`, as {@link TestQtHost}'s
+ * `actions` lists it.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export type HostAction =
   | { readonly _tag: "Focus"; readonly node: NG.QWidget }
   | { readonly _tag: "Blur"; readonly node: NG.QWidget }
@@ -115,27 +201,58 @@ export type HostAction =
   | { readonly _tag: "MessageBox"; readonly options: Qt.MessageBoxOptions }
   | { readonly _tag: "Quit" }
 
-/** The recording `Qt.Host`'s handle for a test. */
+/**
+ * Control interface for the recording `Qt.Host`: what Commands asked of it,
+ * and what the user answers in its dialogs.
+ *
+ * **Details**
+ *
+ * Dialog answers queue up, one per dialog, in order. A file dialog with no
+ * answer queued is cancelled, and a message box with none is closed.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
 export interface TestQtHost {
+  /** Every call a Command made, in order, except clipboard reads and writes. */
   readonly actions: ReadonlyArray<HostAction>
+  /** In-memory clipboard text, by mode. Set entries to seed reads. */
   readonly clipboard: Map<Qt.ClipboardMode, string>
-  /** The rect `measure` answers with. */
+  /** Sets the rect `measure` answers with. */
   readonly rect: (rect: Qt.Rect) => void
-  /**
-   * What the user picks in the next file dialog: paths, or none to cancel.
-   * Unanswered dialogs are cancelled.
-   */
+  /** Queues what the user picks in the next file dialog: paths, or none to cancel. */
   readonly answerFileDialog: (paths: ReadonlyArray<string>) => void
-  /** Which button the user clicks in the next message box, by index; `undefined` closes it. */
+  /** Queues which button the user clicks in the next message box, by index; `undefined` closes it. */
   readonly answerMessageBox: (button: number | undefined) => void
+  /** Forgets the recorded `actions`. */
   readonly clear: () => void
 }
 
+/**
+ * The {@link TestQtHost} service, provided by {@link layer}.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
 export const TestQtHost: Context.Service<TestQtHost, TestQtHost> = Context.Service<TestQtHost>(
   "@jpowersdev/effect-ui-qt/testing/TestQtHost"
 )
 
-/** A `Qt.Host` that records each call. Under `TestHost` its nodes are test elements. */
+/**
+ * Creates a fake `Qt.Host` that records each call a Command makes, with its
+ * {@link TestQtHost} handle.
+ *
+ * **Details**
+ *
+ * `measure` answers with `initialRect` until `rect` sets another. Under
+ * `TestHost` the nodes it records are test elements, not widgets.
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
 export const makeHostRecorder = (
   initialRect: Qt.Rect = { x: 0, y: 0, width: 480, height: 320 }
 ): Context.Service.Shape<typeof Qt.Host> & TestQtHost => {
@@ -194,9 +311,60 @@ export const makeHostRecorder = (
 }
 
 /**
- * Provides the fake window events (as `GlobalEvents` and `TestQtEvents`) and
- * the recording host (as `Qt.Host` and `TestQtHost`). Use beside
- * `TestHost.layer()`.
+ * Provides fresh fake window events, as `QtSubscription.GlobalEvents` and
+ * {@link TestQtEvents}, and a recording host, as `Qt.Host` and
+ * {@link TestQtHost}.
+ *
+ * **When to use**
+ *
+ * Use with `TestHost.layer()` when a test fires window events, checks what
+ * Commands asked of the host, or answers a dialog. `QtPlay` uses these
+ * instead of its own.
+ *
+ * **Example** (Answering a message box)
+ *
+ * ```ts import.meta.vitest
+ * import { Component, UiSchema } from "effect/ui"
+ * import { Locator, TestHost } from "effect/ui/testing"
+ * import { Qt, QtCommand } from "@jpowersdev/effect-ui-qt"
+ * import { QtPlay, TestQtEvents } from "@jpowersdev/effect-ui-qt/testing"
+ * import { Effect, Layer, Option, Schema } from "effect"
+ *
+ * const Msg = UiSchema.TaggedEnum({ RequestedClear: {}, Cleared: {} })
+ *
+ * const Notes = Qt.component({ name: "Notes", model: Schema.Number, message: Msg }).make({
+ *   init: () => 3,
+ *   update: {
+ *     RequestedClear: ($) =>
+ *       $.run(QtCommand.messageBox(
+ *         { text: "Remove all notes?", buttons: ["Remove", "Cancel"] },
+ *         (choice) => Option.contains(choice, "Remove") ? Msg.Cleared() : Component.noop
+ *       )),
+ *     Cleared: () => 0
+ *   },
+ *   view: (h, count) =>
+ *     h.view.children(
+ *       h.text.children(`${count} notes`),
+ *       h.button.on("clicked", Msg.RequestedClear()).children("Clear")
+ *     )
+ * })
+ *
+ * await Effect.gen(function*() {
+ *   const play = yield* QtPlay.make(Notes, {})
+ *   const host = yield* TestQtEvents.TestQtHost
+ *   host.answerMessageBox(1)
+ *   yield* play.click("Clear")
+ *   yield* play.expect(Locator.text("3 notes")).toExist()
+ *   host.answerMessageBox(0)
+ *   yield* play.click("Clear")
+ *   yield* play.expect(Locator.text("0 notes")).toExist()
+ *   return host.actions.length
+ * }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), TestQtEvents.layer)), Effect.runPromise) // => 2
+ * ```
+ *
+ * @stability experimental
+ * @category layers
+ * @since 0.1.0
  */
 export const layer: Layer.Layer<TestQtEvents | TestQtHost | Qt.Host> = Layer.effectContext(
   Effect.sync(() => {
@@ -210,21 +378,48 @@ export const layer: Layer.Layer<TestQtEvents | TestQtHost | Qt.Host> = Layer.eff
   })
 )
 
-/** Fires a key at the window. */
+/**
+ * Fires a `keypress` at the window through {@link TestQtEvents}. Succeeds with
+ * whether a listener prevented it.
+ *
+ * @stability experimental
+ * @category testing
+ * @since 0.1.0
+ */
 export const pressKey = (
   key: string,
   details?: Partial<Omit<Qt.KeyPayload, "key">>
 ): Effect.Effect<boolean, never, TestQtEvents> => TestQtEvents.useSync((events) => events.pressKey(key, details))
 
-/** Activates a shortcut. */
+/**
+ * Activates a `QtSubscription.shortcuts` key sequence such as `"Ctrl+Q"`
+ * through {@link TestQtEvents}. Succeeds with whether one shortcut listened.
+ *
+ * @stability experimental
+ * @category testing
+ * @since 0.1.0
+ */
 export const pressShortcut = (keys: string): Effect.Effect<boolean, never, TestQtEvents> =>
   TestQtEvents.useSync((events) => events.pressShortcut(keys))
 
-/** Asks to close the window. True when the app refused. */
+/**
+ * Fires a `close` at the window through {@link TestQtEvents}, as the user
+ * asking to close it does. Succeeds with whether the app refused.
+ *
+ * @stability experimental
+ * @category testing
+ * @since 0.1.0
+ */
 export const requestClose: Effect.Effect<boolean, never, TestQtEvents> = TestQtEvents.useSync((events) =>
   events.requestClose()
 )
 
-/** Resizes the window. */
+/**
+ * Fires a `resize` at the window through {@link TestQtEvents}.
+ *
+ * @stability experimental
+ * @category testing
+ * @since 0.1.0
+ */
 export const resize = (width: number, height: number): Effect.Effect<void, never, TestQtEvents> =>
   TestQtEvents.useSync((events) => events.resize(width, height))

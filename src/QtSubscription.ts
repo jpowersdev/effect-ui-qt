@@ -1,10 +1,17 @@
 /**
- * Window and application Subscriptions for the Qt host: key presses no widget
- * consumed, resizes, close requests the app can refuse, activation changes
- * and Qt-native shortcuts.
+ * Window Subscriptions for the Qt host: `onKeyPress`, `onResize`,
+ * `onActivationChange`, `onCloseRequested` and `shortcuts`.
+ *
+ * Backed by the `GlobalEvents` `Context.Reference`, which `QtHost` provides
+ * for its window and `TestQtEvents.layer` fakes in tests. Handlers run
+ * synchronously in the Qt event, so `preventDefault` takes effect before Qt
+ * goes on with it: a refused close keeps the window open.
+ *
+ * Key presses skip a component the window doesn't show, such as a bound child
+ * the view leaves out, so it can't prevent their default either.
  *
  * @stability experimental
- * @since 0.0.0
+ * @since 0.1.0
  */
 import * as Subscription from "effect/ui/Subscription"
 import type * as View from "effect/ui/View"
@@ -13,21 +20,46 @@ import * as Context from "effect/Context"
 import { hear } from "./internal/heard.ts"
 import type * as Qt from "./Qt.ts"
 
-/** Payload for `resize`: the window content's new size. */
+/**
+ * Payload for {@link onResize}: the window's new size, in pixels.
+ *
+ * @stability experimental
+ * @category events
+ * @since 0.1.0
+ */
 export interface ResizePayload {
   readonly width: number
   readonly height: number
 }
 
-/** Payload for `close`: the user asked to close the window. */
+/**
+ * Payload for {@link onCloseRequested}: the user asked to close the window.
+ *
+ * @stability experimental
+ * @category events
+ * @since 0.1.0
+ */
 export interface ClosePayload {}
 
-/** Payload for `activation`: whether the window became the active one. */
+/**
+ * Payload for {@link onActivationChange}: whether the window became the
+ * active one.
+ *
+ * @stability experimental
+ * @category events
+ * @since 0.1.0
+ */
 export interface ActivationPayload {
   readonly active: boolean
 }
 
-/** Window events by name. */
+/**
+ * Global window events available through `QtSubscription`, by name.
+ *
+ * @stability experimental
+ * @category events
+ * @since 0.1.0
+ */
 export interface WindowEvents {
   readonly keypress: Qt.KeyPayload
   readonly resize: ResizePayload
@@ -35,12 +67,23 @@ export interface WindowEvents {
   readonly activation: ActivationPayload
 }
 
-/** A payload as listeners see it, with whether an earlier one prevented it. */
+/**
+ * A window event payload augmented with whether an earlier listener already
+ * prevented the event's default.
+ *
+ * @stability experimental
+ * @category events
+ * @since 0.1.0
+ */
 export type GlobalPayload<P> = P & { readonly defaultPrevented: boolean }
 
 /**
- * The window's event sources. Provided by `QtHost` for its window and by
- * `TestQtEvents` in tests; the default hears nothing.
+ * The source of window events and shortcuts read by `QtSubscription`.
+ * `QtHost` provides one for its window and `TestQtEvents.layer` a fake one.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
  */
 export interface GlobalEvents {
   readonly listen: <K extends keyof WindowEvents>(
@@ -53,6 +96,15 @@ export interface GlobalEvents {
 
 const silent: GlobalEvents = { listen: () => () => {}, shortcut: () => () => {} }
 
+/**
+ * The {@link GlobalEvents} reference. Defaults to a silent source that never
+ * fires, so the Subscriptions hear nothing outside `QtHost` and the test
+ * layers.
+ *
+ * @stability experimental
+ * @category references
+ * @since 0.1.0
+ */
 export const GlobalEvents: Context.Reference<GlobalEvents> = Context.Reference<GlobalEvents>(
   "@jpowersdev/effect-ui-qt/QtSubscription/GlobalEvents",
   { defaultValue: () => silent }
@@ -94,30 +146,60 @@ const listenFor = <K extends keyof WindowEvents, Msg>(
   )
 
 /**
- * Keys that reached the window because the focused widget didn't consume
- * them. A text field keeps the keys it types, so a plain letter arrives here
- * only when no field has focus; `payload.editable` tells which.
+ * Subscribes to key presses that reach the window because the focused widget
+ * didn't consume them.
+ *
+ * **Details**
+ *
+ * A text field keeps the keys it types, so a plain letter arrives here only
+ * when no field has focus. With `{ preventDefault: true }`, returning a
+ * message marks the key handled so Qt doesn't pass it on; with `"always"`,
+ * every key is.
+ *
+ * @see `QtKeyboard.match` to turn a table of key bindings into the handler.
+ * @see {@link shortcuts} for key sequences Qt resolves even while a widget
+ * has focus.
+ *
+ * @stability experimental
+ * @category subscriptions
+ * @since 0.1.0
  */
 export const onKeyPress = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<Qt.KeyPayload>>,
   options?: View.EventOptions | undefined
 ): Subscription.Subscription<Msg> => listenFor("keypress", handler, options)
 
-/** The window's content was resized. */
+/**
+ * Subscribes to the window being resized.
+ *
+ * @stability experimental
+ * @category subscriptions
+ * @since 0.1.0
+ */
 export const onResize = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<ResizePayload>>
 ): Subscription.Subscription<Msg> => listenFor("resize", handler)
 
-/** The window became active or inactive. */
+/**
+ * Subscribes to the window becoming active or inactive.
+ *
+ * @stability experimental
+ * @category subscriptions
+ * @since 0.1.0
+ */
 export const onActivationChange = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<ActivationPayload>>
 ): Subscription.Subscription<Msg> => listenFor("activation", handler)
 
 /**
- * The user asked to close the window: its close button, Alt+F4, or the
- * desktop. The handler's message is sent and, by default, the window stays
- * open: return `undefined` to let it close. `QtCommand.quit()` closes it
- * without asking.
+ * Subscribes to the user asking to close the window, through its close
+ * button, Alt+F4 or the desktop.
+ *
+ * **Details**
+ *
+ * `preventDefault` defaults to `true`, so when the handler returns a message
+ * the message is sent and the window stays open. Return `undefined` to let it
+ * close. `QtCommand.quit()` closes the window without asking.
  *
  * **Example** (Refusing to close with unsaved changes)
  *
@@ -126,6 +208,10 @@ export const onActivationChange = <Msg>(
  *   QtSubscription.onCloseRequested(() => model.dirty ? Msg.AskedToClose() : undefined)
  * ]
  * ```
+ *
+ * @stability experimental
+ * @category subscriptions
+ * @since 0.1.0
  */
 export const onCloseRequested = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<ClosePayload>>,
@@ -133,7 +219,14 @@ export const onCloseRequested = <Msg>(
 ): Subscription.Subscription<Msg> =>
   listenFor("close", handler, { ...options, preventDefault: options?.preventDefault ?? true })
 
-/** A row of {@link shortcuts}. */
+/**
+ * One row of a {@link shortcuts} table: a Qt key sequence and the message it
+ * sends.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
 export interface Shortcut<Msg> {
   /**
    * A Qt key sequence: `"Ctrl+Q"`, `"Ctrl+Shift+P"`, `"F5"`, `"Esc"`. Qt shows
@@ -144,10 +237,31 @@ export interface Shortcut<Msg> {
 }
 
 /**
- * Window shortcuts through Qt's shortcut system (`QShortcut`), active while
- * the window is. Qt resolves them against widgets, so `Ctrl+A` in a focused
- * text field still selects all, and a key sequence two rows share fires
- * neither.
+ * Subscribes to a table of window shortcuts through Qt's shortcut system
+ * (`QShortcut`), active while the window is.
+ *
+ * **Gotchas**
+ *
+ * - Qt resolves shortcuts against widgets, so `Ctrl+A` in a focused text
+ *   field still selects all.
+ * - A key sequence two rows share is ambiguous to Qt and fires neither.
+ *
+ * **Example** (Binding application shortcuts)
+ *
+ * ```ts
+ * subscriptions: () => [
+ *   QtSubscription.shortcuts([
+ *     { keys: "Ctrl+S", message: Msg.PressedSave() },
+ *     { keys: "Ctrl+Q", message: Msg.PressedQuit() }
+ *   ])
+ * ]
+ * ```
+ *
+ * @see {@link onKeyPress} for keys the focused widget passed on.
+ *
+ * @stability experimental
+ * @category subscriptions
+ * @since 0.1.0
  */
 export const shortcuts = <const Rows extends ReadonlyArray<Shortcut<unknown>>>(
   table: Rows

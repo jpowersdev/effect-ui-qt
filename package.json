@@ -47,6 +47,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "build:addon": "node scripts/build-addon.mjs",
     "check": "tsc --noEmit",
+    "jsdocs": "node scripts/jsdocs/bin.ts",
     "example": "$QODE examples/counter/main.ts",
     "test": "$QODE scripts/vitest.mjs",
     "showcase": "$QODE examples/showcase/main.ts",
@@ -62,10 +63,12 @@
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.0.3",
-    "@effect/vitest": "4.2.0",
+    "@effect/doctest": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "@nodegui/nodegui": "0.74.2",
     "@types/node": "^24.10.0",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
+    "glob": "^14.0.8",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
