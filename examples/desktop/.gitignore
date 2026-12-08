@@ -2,3 +2,4 @@ node_modules/
 packed/
 screenshots/
 package-lock.json
+build/

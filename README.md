@@ -82,14 +82,15 @@ npx qode main.mts
 ```
 
 qode is NodeGui's build of Node 24 that runs Qt's event loop: start apps with it rather than
-node. macOS and Windows need nothing else; Debian and Ubuntu need a few system libraries. See
+node. macOS and Windows need nothing else. Linux needs x86_64 and glibc 2.38 or later (Ubuntu
+24.04, Debian 13, Fedora 39), and Debian and Ubuntu need a few system libraries. See
 [Getting started](https://jpowersdev.github.io/effect-ui-qt/getting-started/).
 
 ## Documentation
 
 - [Getting started](https://jpowersdev.github.io/effect-ui-qt/getting-started/)
 - [Guides](https://jpowersdev.github.io/effect-ui-qt/guides/elements/): elements and styles, inputs, data views, menus and windows, keyboard and mouse,
-  Commands and Subscriptions, testing, hot reload, Query and RouterStack
+  Commands and Subscriptions, testing, hot reload, Query and RouterStack, packaging
 - [API reference](https://jpowersdev.github.io/effect-ui-qt/api/)
 - [Examples](examples)
 - [Contributing](CONTRIBUTING.md): working on this repository, and the NodeGui patch

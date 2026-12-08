@@ -14,3 +14,11 @@ npx qode smoke.ts    # uses it as a person would, saves screenshots/, exits 0 on
 
 `.github/workflows/desktop.yml` runs `smoke.ts` on Linux, macOS and Windows for every change,
 against the package built from that change, and keeps the screenshots as run artifacts.
+
+## Packaging
+
+```sh
+npm run package   # a disk image on a Mac, an AppImage on Linux, in build/
+```
+
+[Packaging](https://jpowersdev.github.io/effect-ui-qt/guides/packaging/) explains `packaging/`.

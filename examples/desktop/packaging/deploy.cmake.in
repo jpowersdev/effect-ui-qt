@@ -1,0 +1,50 @@
+# Deploys Qt's libraries and plugins into the installed app. CMakeLists.txt
+# configures this file, and Qt's deploy script includes it.
+#
+# Only NodeGui's add-on uses Qt. On macOS, macdeployqt finds Qt and rewrites
+# the add-on's paths itself. Its changes break signatures, and Apple silicon
+# runs only signed code, so the app is signed again, ad hoc. On Linux, Qt's
+# deploy tool finds Qt through the add-on's library path, which points where
+# NodeGui built it, so the add-on gets Qt's folder for the deploy, and the
+# app's own afterwards.
+# Absolute, since macdeployqt runs elsewhere and the prefix may be relative.
+file(REAL_PATH "${QT_DEPLOY_PREFIX}/@APP_FILES@/nodegui_core.node" addon)
+
+set(options "")
+if(NOT APPLE)
+  execute_process(COMMAND "@PATCHELF@" --set-rpath "@QT_HOME@/lib" "${addon}" COMMAND_ERROR_IS_FATAL ANY)
+  # Qt leaves system libraries to the desktop. Its X11 plugin needs the xcb
+  # utility libraries, which many desktops don't install, so they're bundled.
+  # Qt deploys X11 as its default platform; Wayland's shell, decoration and
+  # graphics plugins follow from its module. The app doesn't use the network,
+  # and those plugins would need Kerberos.
+  set(options
+    POST_INCLUDE_REGEXES "libxcb-(cursor|icccm|image|keysyms|render-util|util)\\.so"
+    INCLUDE_PLUGINS qwayland
+    EXCLUDE_PLUGIN_TYPES generic networkinformation tls)
+endif()
+
+qt_deploy_runtime_dependencies(
+  EXECUTABLE "@DEPLOY_EXECUTABLE@"
+  ADDITIONAL_MODULES "${addon}"
+  ${options}
+  GENERATE_QT_CONF)
+
+# Qt's deploy tools report some failures without failing the build, so check
+# the add-on gets its Qt from the app.
+if(APPLE)
+  execute_process(COMMAND otool -L "${addon}" OUTPUT_VARIABLE linked COMMAND_ERROR_IS_FATAL ANY)
+  if(linked MATCHES "@rpath/Qt")
+    message(FATAL_ERROR "macdeployqt didn't point the add-on at the app's Qt:\n${linked}")
+  endif()
+elseif(NOT EXISTS "${QT_DEPLOY_PREFIX}/${QT_DEPLOY_LIB_DIR}/libQt6SvgWidgets.so.6")
+  message(FATAL_ERROR "Qt's deploy tool didn't copy in the Qt libraries the add-on uses")
+endif()
+
+if(APPLE)
+  set(app "${QT_DEPLOY_PREFIX}/@DEPLOY_EXECUTABLE@")
+  execute_process(COMMAND codesign --force --deep --sign - "${app}" COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND codesign --verify --strict --deep "${app}" COMMAND_ERROR_IS_FATAL ANY)
+else()
+  execute_process(COMMAND "@PATCHELF@" --set-rpath "$ORIGIN/.." "${addon}" COMMAND_ERROR_IS_FATAL ANY)
+endif()
