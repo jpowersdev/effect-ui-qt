@@ -1,5 +1,17 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.5
+
+### Patch Changes
+
+- [#17](https://github.com/jpowersdev/effect-ui-qt/pull/17) [`bb0d342`](https://github.com/jpowersdev/effect-ui-qt/commit/bb0d342981376a6deaaced61c12e38ed85c120ef) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Every public export is documented the way Effect documents its own API: what it does, when to use it, details and gotchas, runnable examples, and `@category`, `@stability` and `@since` tags. Editors show the new docs on hover.
+
+- [#20](https://github.com/jpowersdev/effect-ui-qt/pull/20) [`4378ae6`](https://github.com/jpowersdev/effect-ui-qt/commit/4378ae64578bfe8b317d4a4edf65b45328147a2f) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Fix a crash when an event's handler removes the widget the event was sent to, such as a click on a tab that swaps the layout, or a button its click replaces. The host deleted a removed widget while Qt was still delivering the event to it. It now takes the widget off the screen at once and deletes it with Qt's `deleteLater`, and events that reach it in between reach no handler.
+
+- [#20](https://github.com/jpowersdev/effect-ui-qt/pull/20) [`4378ae6`](https://github.com/jpowersdev/effect-ui-qt/commit/4378ae64578bfe8b317d4a4edf65b45328147a2f) Thanks [@jpowersdev](https://github.com/jpowersdev)! - `QtHost.openWindow` (and so `QtHost.run` and `QtHost.layer`) now deletes its window when its Scope closes, where it only closed it. A test that mounts with `QtTest.mount` no longer leaves a hidden window behind.
+
+- [#18](https://github.com/jpowersdev/effect-ui-qt/pull/18) [`cd7dc30`](https://github.com/jpowersdev/effect-ui-qt/commit/cd7dc30c270942cf16b7c02ed300889d26cd4123) Thanks [@jpowersdev](https://github.com/jpowersdev)! - The docs have a site, https://jpowersdev.github.io/effect-ui-qt/, with code-first guides and an API reference generated from the JSDoc. The README is now a short front page that links to it, and its quick start covers pnpm, which needs NodeGui's install scripts allowed. Working on the repository, including the NodeGui patch, is in CONTRIBUTING.md.
+
 ## 0.1.4
 
 ### Patch Changes
