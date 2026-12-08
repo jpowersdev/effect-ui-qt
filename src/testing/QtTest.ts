@@ -292,7 +292,16 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       }
     }
     yield* Effect.addFinalizer(() => Effect.sync(reap))
+    // The window's own `deleteLater` waits for Qt's event loop too: once the
+    // scope has closed it, it goes with the nodes still to delete.
+    let opened: QMainWindow | undefined
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (opened !== undefined) doomed.push(opened)
+      })
+    )
     const win = yield* QtHost.openWindow({ width: 480, height: 320, ...options })
+    opened = win.window
     const host = QtHost.makeHost({
       window: win.window,
       onTitle: (title) => {
