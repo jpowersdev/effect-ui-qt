@@ -26,6 +26,7 @@ import {
   QKeySequence,
   QLineEdit,
   QMainWindow,
+  type QObject,
   QMenu,
   QMenuBar,
   QPlainTextEdit,
@@ -138,6 +139,13 @@ export interface MakeHostOptions {
   readonly onCreate?: ((node: object, tag: string) => void) | undefined
   /** Hears each node the host frees, and each node of its subtree, before Qt deletes them. */
   readonly onFree?: ((node: object) => void) | undefined
+  /**
+   * Deletes a removed node, in place of the host's `deleteLater`. For a
+   * harness that pumps Qt's events itself, as `QtTest` does: Qt's own event
+   * loop never runs there, so a deferred delete never happens. It must not
+   * delete the node before the event that removed it has been delivered.
+   */
+  readonly dispose?: ((node: QObject) => void) | undefined
 }
 
 /**
@@ -202,6 +210,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
 
   const thaw = (container: QWidget): void => {
     if (!frozen.delete(container)) return
+    // The window may be deleted by now, and its container with it: NodeGui
+    // clears a wrapper when Qt deletes its object.
+    if ((container as { native?: unknown }).native == null) return
     container.setUpdatesEnabled(true)
   }
 
@@ -302,6 +313,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // them, but the runtime doesn't call it yet.
 
   const events = new WeakMap<HostNode, Renderer.Events>()
+  // Nodes the host has freed: forgotten, and deleted once Qt's event loop is
+  // back in control. Until then Qt can still send them events.
+  const freed = new WeakSet<object>()
   // Whether any element has a keydown handler, so key presses are skipped
   // until one does.
   let keyListening = false
@@ -348,6 +362,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // Focus and keys, on the widgets that can take focus.
   const wireFocus = (node: QWidget): void => {
     node.addEventListener(WidgetEventTypes.FocusIn, () => {
+      if (freed.has(node)) return
       focused = node
       fire(node, "focus", {})
     })
@@ -623,11 +638,16 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     layoutOf(area)?.invalidate()
   }
 
-  // Drops what the host holds on a subtree Qt is about to delete.
+  // Drops what the host holds on a subtree Qt is about to delete. Its widgets
+  // live a little longer (see `free`) and can still get events, a focus-out or
+  // a mouse release: with their handlers gone, those reach no component.
   const forget = (node: HostNode): void => {
     if (focused === node) focused = undefined
+    events.delete(node)
     if (node instanceof QScrollArea) scrollAreas.delete(node)
     if (isObj(node)) {
+      freed.add(node)
+      if (node instanceof QWidget) pendingFocus.delete(node)
       overlays.delete(node)
       dirtyMenus.delete(node)
       options?.onFree?.(node)
@@ -637,6 +657,16 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     }
   }
 
+  // A removed node is forgotten and taken off the screen now, and deleted
+  // with `QObject::deleteLater`, once control is back in Qt's event loop. A
+  // handler's update is rendered before Qt has finished delivering the
+  // handler's event, so deleting now deletes the widget Qt is still delivering
+  // to (a clicked button its click removes), and Qt crashes when the handler
+  // returns. `deleteLater` also waits out a nested event loop.
+  //
+  // Where Qt's event loop never runs (offscreen, with events pumped by hand,
+  // as tests do), the deletion never happens: such a harness deletes the node
+  // itself, through `dispose`.
   const free = (node: Obj): void => {
     forget(node)
     if (node instanceof QMainWindow) {
@@ -645,7 +675,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       node.close()
     }
     if (node instanceof QSystemTrayIcon) node.hide()
-    node.delete()
+    if (options?.dispose === undefined) node.deleteLater()
+    else options.dispose(node)
   }
 
   return {
@@ -968,7 +999,7 @@ const quitting = new WeakSet<QMainWindow>()
  * {@link windowServices} completes its `closed` when the user closes the
  * window, unless a `QtSubscription.onCloseRequested` refuses, or when
  * `QtCommand.quit()` runs. Closing the Scope closes the window without offering
- * the close for veto.
+ * the close for veto, and deletes it once Qt's event loop is back in control.
  *
  * **Gotchas**
  *
@@ -1000,6 +1031,9 @@ export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<W
         Windows.drop(window)
         quitting.add(window)
         window.close()
+        // Its close may be what ended the scope, and Qt is still delivering
+        // it: delete once Qt's event loop is back in control.
+        window.deleteLater()
       })
   )
 

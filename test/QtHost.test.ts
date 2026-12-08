@@ -161,3 +161,109 @@ describe("QtHost on real widgets", () => {
       assert.isTrue(app.find("#hidden").isVisible())
     }))
 })
+
+describe("closing a mount's scope", () => {
+  it.effect("deletes the app's widgets and its window", () =>
+    Effect.gen(function*() {
+      const { count, window } = yield* Effect.scoped(Effect.gen(function*() {
+        const app = yield* QtTest.mount(Counter, {})
+        return { count: app.find("#count"), window: app.window }
+      }))
+      // NodeGui clears a wrapper when Qt deletes its object.
+      const native = (node: unknown) => (node as { native: unknown }).native
+      assert.isNull(native(count), "a widget of the app")
+      assert.isNull(native(window), "the window")
+    }))
+})
+
+// A handler's update is rendered while Qt is still delivering the event, so a
+// widget the update removes must outlive that delivery.
+describe("removing a widget from its own event", () => {
+  const Msg = UiSchema.TaggedEnum({ Pressed: {} })
+  const flips = (view: (h: Qt.H<typeof Msg.Type>, pressed: boolean) => any) =>
+    Qt.component({ name: "Flips", model: Schema.Boolean, message: Msg }).make({
+      init: () => false,
+      update: { Pressed: () => true },
+      view
+    })
+
+  it.effect("survives a click whose handler removes the clicked view", () =>
+    Effect.gen(function*() {
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.children(
+            !pressed && h.view.key("tab").attr("id", "tab").style({ width: 80, height: 30 }).on("click", Msg.Pressed()),
+            h.text.children(pressed ? "after" : "before")
+          )
+        ),
+        {}
+      )
+      yield* app.click("#tab")
+      yield* app.settle
+      assert.deepStrictEqual(app.texts(), ["after"])
+      assert.isTrue(app.window.isVisible())
+    }))
+
+  it.effect("survives a click that swaps the clicked view's subtree for an equivalent one", () =>
+    Effect.gen(function*() {
+      const bar = (h: Qt.H<typeof Msg.Type>) =>
+        h.view.attr("id", "tab").style({ width: 80, height: 30 }).on("click", Msg.Pressed()).children(
+          h.text.children("Tab")
+        )
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.children(
+            pressed
+              ? h.view.key("side").style({ flexDirection: "row" }).children(bar(h), h.text.children("side"))
+              : h.view.key("top").style({ flexDirection: "column" }).children(bar(h), h.text.children("top"))
+          )
+        ),
+        {}
+      )
+      yield* app.click("#tab")
+      yield* app.settle
+      assert.deepStrictEqual(app.texts(), ["Tab", "side"])
+      // The new bar takes clicks like the old one.
+      yield* app.click("#tab")
+      yield* app.settle
+      assert.isTrue(app.window.isVisible())
+    }))
+
+  it.effect("survives a button whose click replaces it with a label", () =>
+    Effect.gen(function*() {
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.children(
+            pressed ? h.text.key("done").children("Done") : h.button.key("go").on("clicked", Msg.Pressed()).children("Go")
+          )
+        ),
+        {}
+      )
+      const go = app.find("Go")
+      yield* app.click("Go")
+      yield* app.settle
+      assert.deepStrictEqual(app.texts(), ["Done"])
+      // NodeGui clears a wrapper when Qt deletes its object.
+      assert.isNull((go as unknown as { native: unknown }).native, "the removed button is deleted, not kept")
+      assert.isTrue(app.window.isVisible())
+    }))
+
+  it.effect("survives removing the focused input from its own event", () =>
+    Effect.gen(function*() {
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.children(
+            !pressed && h.input.key("name").focused(true).on("enter", Msg.Pressed()),
+            h.text.children(pressed ? "sent" : "typing")
+          )
+        ),
+        {}
+      )
+      const field = only(app, QLineEdit)
+      yield* app.type(field, "ada")
+      yield* app.pressEnter(field)
+      yield* app.settle
+      assert.deepStrictEqual(app.texts(), ["sent"])
+      assert.isTrue(app.window.isVisible())
+    }))
+})
