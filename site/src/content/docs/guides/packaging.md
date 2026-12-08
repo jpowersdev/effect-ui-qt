@@ -19,11 +19,11 @@ It bundles the app into one file with esbuild, adds qode and a small launcher th
 own deployment tools, and packages it with CPack. Qt and qode come from NodeGui's install in `node_modules`.
 `APP_ID` and `APP_VERSION` set the bundle identifier and version.
 
-|             | macOS                                     | Linux                                                               |
-| ----------- | ----------------------------------------- | ------------------------------------------------------------------- |
-| Package     | An app in a disk image, about 57 MB       | An AppImage, about 67 MB                                            |
-| Runs on     | macOS 13.5 or later                       | x86_64 with glibc 2.38: Ubuntu 24.04, Debian 13, Fedora 39 or later |
-| Build needs | Xcode's command-line tools and CMake 3.25 | CMake 4.2, patchelf and appimagetool                                |
+|             | macOS                                              | Linux                                                               |
+| ----------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| Package     | An app in a disk image, about 57 MB                | An AppImage, about 67 MB                                            |
+| Runs on     | macOS 13.5 or later                                | x86_64 with glibc 2.38: Ubuntu 24.04, Debian 13, Fedora 39 or later |
+| Build needs | Node 24, Xcode's command-line tools and CMake 3.25 | Node 24, CMake 4.2, patchelf and appimagetool                       |
 
 ## macOS
 

@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "A small app that uses @jpowersdev/effect-ui-qt the way an app outside this repository does",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "qode main.ts",
     "smoke": "qode smoke.ts",
