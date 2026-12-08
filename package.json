@@ -3,9 +3,6 @@
   "version": "0.1.4",
   "type": "module",
   "description": "Qt 6 (NodeGui) widget vocabulary and host for Effect UI (effect/ui)",
-  "engines": {
-    "node": ">=24"
-  },
   "license": "MIT",
   "author": "Jonathan Powers",
   "repository": {
