@@ -187,6 +187,30 @@ describe("removing a widget from its own event", () => {
       view
     })
 
+  it.effect("fits a scroll view's content beside a scrollbar that appears", () =>
+    Effect.gen(function*() {
+      // One update makes the content overflow: the scrollbar it brings narrows the viewport after
+      // that update's own fit, with no update after it to fit again.
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.style({ flex: 1 }).children(
+            h.view.key("more").attr("id", "more").style({ width: 80, height: 30 }).on("click", Msg.Pressed()),
+            h.scrollView.style({ height: 120 }).children(
+              ...Array.from({ length: pressed ? 40 : 1 }, (_, i) => h.text.key(String(i)).children(`Row ${i}`))
+            )
+          )
+        ),
+        {},
+        { width: 300, height: 260 }
+      )
+      yield* app.click("#more")
+      yield* app.settle
+      const area = only(app, QScrollArea)
+      assert.isAbove(area.verticalScrollBar().maximum(), 0, "the content overflows")
+      // Qt sizes the content widget to the viewport itself; what was left wide was its layout.
+      assert.isAtMost(app.find("Row 0").width(), area.viewport().width(), "rows fit beside the scrollbar")
+    }))
+
   it.effect("survives a click whose handler removes the clicked view", () =>
     Effect.gen(function*() {
       const app = yield* QtTest.mount(

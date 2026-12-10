@@ -79,6 +79,7 @@ NodeGui 0.74.2:
 | `FlexLayout` lays out at once | Stock `FlexLayout::setGeometry` defers its layout to a 10ms timer, so each level of nesting lands a tick after its parent and Qt paints the steps in between: new widgets at their default place, then moved. Every screen change flickered. |
 | Wrapped text measured at its width | `FlexLayout` measured every widget by its size hint alone, so a word-wrapped label guessed where it would wrap and came out too tall (a selectable one more so), with the extra showing as space around it. It now asks the label's height for the width it gets. |
 | Measured again when content changes | Yoga kept each widget's first measured size, since nothing marked its node dirty: a label whose text changed kept the old text's size. `FlexLayout::invalidate` now marks its measured children dirty and passes the change up. |
+| A scroll area hears its viewport resize | A scrollbar showing or hiding resizes the viewport but not the scroll area, so the host, listening to the area, never refit the content, which stayed a scrollbar too wide. `NScrollArea` now passes the viewport's resize on as its own `Resize`. |
 
 The host detects the patch and works without it. On stock NodeGui, an app loses:
 
@@ -87,6 +88,7 @@ The host detects the patch and works without it. On stock NodeGui, an app loses:
 - flicker-free updates: each change paints widgets out of place for a few frames while nested layouts catch up;
 - tight wrapped text: a word-wrapped label is as tall as a guess at its width, often taller than its text, more so when selectable;
 - sizes that follow content: a widget keeps the size of what it first showed, so a label whose text changes is too wide or too narrow for the new text;
+- a refit when a scrollbar comes or goes: content stays as wide as the viewport was, a scrollbar too wide and cut off at the right, until something else updates it;
 - most of `QtTest`'s real input. `click`, `type`, `pressEnter`, `choose` and `trigger` fall back to Qt's API,
   and the other input steps throw.
 

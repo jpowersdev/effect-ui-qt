@@ -295,6 +295,29 @@ index b8d55b1519d9f8c067500d440d933d6eb34df4af..2bfd251a6861025319c4a6c4f49656d0
 +  Napi::Value cursorPosition(const Napi::CallbackInfo &info);
 +  Napi::Value setCursorPosition(const Napi::CallbackInfo &info);
  };
+diff --git a/src/cpp/include/nodegui/QtWidgets/QScrollArea/nscrollarea.hpp b/src/cpp/include/nodegui/QtWidgets/QScrollArea/nscrollarea.hpp
+index 3926e00ca3d5631969a110d049d293d897f20e53..61de579b7977c8b39513a99ec30adb28d8061808 100644
+--- a/src/cpp/include/nodegui/QtWidgets/QScrollArea/nscrollarea.hpp
++++ b/src/cpp/include/nodegui/QtWidgets/QScrollArea/nscrollarea.hpp
+@@ -19,4 +19,18 @@ class DLL_EXPORT NScrollArea : public QScrollArea, public NodeWidget {
+     QScrollArea::setViewportMargins(left, top, right, bottom);
+   }
+   QMargins viewportMargins() const { return QScrollArea::viewportMargins(); }
++
++ protected:
++  // A scrollbar showing or hiding resizes the viewport but not the area, so
++  // nothing listening to the area heard of it, and content fitted to the
++  // viewport's width stayed a scrollbar too wide. Pass the viewport's resize
++  // on as a Resize of the area.
++  bool viewportEvent(QEvent* event) override {
++    bool result = QScrollArea::viewportEvent(event);
++    if (event->type() == QEvent::Resize) {
++      EventWidget::event(event);
++      EventWidget::eventAfterDefault(event, result);
++    }
++    return result;
++  }
+ };
 diff --git a/src/cpp/include/nodegui/QtWidgets/QTableWidgetItem/qtablewidgetitem_wrap.h b/src/cpp/include/nodegui/QtWidgets/QTableWidgetItem/qtablewidgetitem_wrap.h
 index 94badbf2dae47fb7b288c95e981671588a0aba43..aa91c588bd5a026d13e829ee18c7b5ba8e2edcd6 100644
 --- a/src/cpp/include/nodegui/QtWidgets/QTableWidgetItem/qtablewidgetitem_wrap.h
