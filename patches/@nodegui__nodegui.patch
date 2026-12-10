@@ -357,7 +357,7 @@ index 561df875792115d4388fb23c58f6bf1ae606b666..3e3fb23334f1a693283be9f4a7584e7f
        InstanceMethod("close", &WidgetWrapName::close),                         \
        InstanceMethod("mapFrom", &WidgetWrapName::mapFrom),                     \
 diff --git a/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp b/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
-index 24a53da524354af27d61e848d60cb66ec99bb7d7..7b68305e821717c59effb7f72e4b1eb01a1b07e1 100644
+index 24a53da524354af27d61e848d60cb66ec99bb7d7..c66b31ca13a3d92b8a1cae72ccf9b2c5c45bff82 100644
 --- a/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
 +++ b/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
 @@ -1,6 +1,5 @@
@@ -377,6 +377,14 @@ index 24a53da524354af27d61e848d60cb66ec99bb7d7..7b68305e821717c59effb7f72e4b1eb0
 -  // end of performance memeber
   private slots:
    void performLayout();
+ 
+@@ -50,6 +46,7 @@ class DLL_EXPORT FlexLayout : public QLayout, public EventWidget {
+                          YGNodeRef childNode);
+   void removeWidget(QWidget *childWidget, YGNodeRef childNode);
+   void setGeometry(const QRect &rect) override;
++  void invalidate() override;
+   void setFlexNode(YGNodeRef parentNode);
+   bool hasHeightForWidth() const override;
  
 diff --git a/src/cpp/include/nodegui/core/Simulate/simulate.h b/src/cpp/include/nodegui/core/Simulate/simulate.h
 new file mode 100644
@@ -593,7 +601,7 @@ index ae8121ebc0a0d12059295b66ee61f9a0dfc942f0..3e34301a86829fd97f2f7765f32c3690
  
    return env.Null();
 diff --git a/src/cpp/lib/core/FlexLayout/flexlayout.cpp b/src/cpp/lib/core/FlexLayout/flexlayout.cpp
-index e60917ce25dd10f1f32601794c4463466f95ec67..138261a5aa818aa71aeea22064ece067f825506e 100644
+index e60917ce25dd10f1f32601794c4463466f95ec67..4707a316e887b8e3f57266dcc2bb87ced701b1a8 100644
 --- a/src/cpp/lib/core/FlexLayout/flexlayout.cpp
 +++ b/src/cpp/lib/core/FlexLayout/flexlayout.cpp
 @@ -10,12 +10,6 @@
@@ -628,6 +636,36 @@ index e60917ce25dd10f1f32601794c4463466f95ec67..138261a5aa818aa71aeea22064ece067
  }
  
  void FlexLayout::performLayout() {
+@@ -193,6 +185,29 @@ void FlexLayout::performLayout() {
+   }
+ }
+ 
++// Qt invalidates a layout when one of its widgets' size hint changes, as a
++// label's does with new text. Yoga keeps each measured leaf's size until its
++// node is marked dirty, which nothing did, so a widget kept the size of its
++// first content. Mark the measured children dirty so Yoga asks them again, and
++// pass the change up: this layout's widget may now want a different size too,
++// which only the layouts above it can give it.
++void FlexLayout::invalidate() {
++  bool remeasured = false;
++  if (this->node) {
++    const uint32_t count = YGNodeGetChildCount(this->node);
++    for (uint32_t i = 0; i < count; i++) {
++      YGNodeRef child = YGNodeGetChild(this->node, i);
++      if (YGNodeHasMeasureFunc(child)) {
++        YGNodeMarkDirty(child);
++        remeasured = true;
++      }
++    }
++  }
++  QLayout::invalidate();
++  QWidget* widget = this->parentWidget();
++  if (remeasured && widget != nullptr && !widget->isWindow()) widget->updateGeometry();
++}
++
+ void FlexLayout::setFlexNode(YGNodeRef parentNode) { this->node = parentNode; }
+ 
+ void FlexLayout::calculateLayout() const {
 diff --git a/src/cpp/lib/core/FlexLayout/flexutils.cpp b/src/cpp/lib/core/FlexLayout/flexutils.cpp
 index dc1fed0b1b4594ad195d31996331dc183037b76f..89effb5340531edbb6d0d12a9ac2cc480c199223 100644
 --- a/src/cpp/lib/core/FlexLayout/flexutils.cpp
