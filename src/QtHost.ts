@@ -631,11 +631,17 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   // across) and as tall as its flex layout wants: QScrollArea sizes content
   // from the layout's minimum, which FlexLayout leaves at 0, and FlexLayout
   // lays the content out at its natural width unless told the viewport's.
+  // Laid out again now, not on Qt's next pass: when the viewport resizes (a
+  // panel beside it comes or goes), waiting let Qt paint the content at the old
+  // width first. With the NodeGui patch's synchronous FlexLayout this finishes
+  // here; on stock NodeGui it starts FlexLayout's timer, as before.
   const fitScroll = (area: QScrollArea): void => {
     const inner = content.get(area)!
     inner.setProperty("yWidth", String(area.viewport().width()))
     inner.setMinimumSize(0, inner.sizeHint().height())
-    layoutOf(area)?.invalidate()
+    const layout = layoutOf(area)
+    layout?.invalidate()
+    layout?.activate()
   }
 
   // Drops what the host holds on a subtree Qt is about to delete. Its widgets

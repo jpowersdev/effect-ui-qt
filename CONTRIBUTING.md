@@ -76,11 +76,13 @@ NodeGui 0.74.2:
 | `QAction.trigger()` | `QtTest.trigger`. |
 | Item ownership | Collecting an item's wrapper deleted the item even after a view owned it, so the view's own delete crashed. |
 | Bug fixes | `QTabWidget.insertTab`/`addTab`/`removeTab`, `QMenu.addMenu`, `QMessageBox.setDefaultButton`, and `QDialog`'s `finished` and `rejected`. |
+| `FlexLayout` lays out at once | Stock `FlexLayout::setGeometry` defers its layout to a 10ms timer, so each level of nesting lands a tick after its parent and Qt paints the steps in between: new widgets at their default place, then moved. Every screen change flickered. |
 
 The host detects the patch and works without it. On stock NodeGui, an app loses:
 
 - the caret position in a controlled `textarea`, which jumps to the start;
 - memory for item wrappers: the host keeps every `tree` and `table` item's wrapper to avoid the crash;
+- flicker-free updates: each change paints widgets out of place for a few frames while nested layouts catch up;
 - most of `QtTest`'s real input. `click`, `type`, `pressEnter`, `choose` and `trigger` fall back to Qt's API,
   and the other input steps throw.
 

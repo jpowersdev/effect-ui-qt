@@ -210,7 +210,8 @@ const simulated = (step: string, widget: QWidget): Simulating => {
   return simulating
 }
 
-// One round of Qt's events, then a wait past FlexLayout's 10ms layout timer.
+// One round of Qt's events, then a wait past stock FlexLayout's 10ms layout
+// timer (the NodeGui patch lays out at once; tests also run on stock NodeGui).
 // Pumping by hand also covers a process where NodeGui loaded too late to take
 // over the run loop, as a test runner's worker does.
 const turn = Effect.andThen(
