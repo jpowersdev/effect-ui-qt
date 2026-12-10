@@ -1,5 +1,17 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.7
+
+### Patch Changes
+
+- [#24](https://github.com/jpowersdev/effect-ui-qt/pull/24) [`317dd37`](https://github.com/jpowersdev/effect-ui-qt/commit/317dd37ce310df2e886af7010bbec2de718bed59) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Stop screens flickering as they change. NodeGui's `FlexLayout` lays out on a 10ms timer, so after every update each level of nesting moved into place a tick after its parent, and Qt painted the steps in between: new widgets at their default place, then moved, with the background showing through. The NodeGui patch now lays out at once, and a scroll view fits its content to a resized viewport straight away instead of on Qt's next pass. Apps that use the patch need to copy the new patch file and rebuild NodeGui's add-on.
+
+- [#24](https://github.com/jpowersdev/effect-ui-qt/pull/24) [`85c0793`](https://github.com/jpowersdev/effect-ui-qt/commit/85c07931588180e67284cbd1dcc0fc981febfa20) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Resize a widget when its content changes. NodeGui's `FlexLayout` measured each widget once and kept that size, so a label whose text changed, such as a badge going from "Everything" to "Dates", stayed the size of its first text. The NodeGui patch now measures a widget again when Qt says its size hint changed, and passes the change on to the layouts around it. Apps that use the patch need to copy the new patch file and rebuild NodeGui's add-on.
+
+- [#24](https://github.com/jpowersdev/effect-ui-qt/pull/24) [`4ec17b0`](https://github.com/jpowersdev/effect-ui-qt/commit/4ec17b0410ebb0590cb278fc51bc51aa86dccae5) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Fit a scroll view's content beside a scrollbar that appears. When content grew long enough to scroll, the scrollbar it brought narrowed the viewport without resizing the scroll view, so the host never fitted the content again, and it stayed a scrollbar's width too wide, cut off at the right. The NodeGui patch now passes a viewport's resize on to its scroll view, which fits the content as it does on any resize. Apps that use the patch need to copy the new patch file and rebuild NodeGui's add-on.
+
+- [#24](https://github.com/jpowersdev/effect-ui-qt/pull/24) [`3df26c5`](https://github.com/jpowersdev/effect-ui-qt/commit/3df26c5609d3d1be18e5ea64ac265b1ff4920a87) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Fit wrapped text to its height. NodeGui's `FlexLayout` measured every widget by its size hint alone, so a word-wrapped label guessed where its lines would break and usually came out taller than its text, more so when selectable, with the extra showing as space above and below it. The NodeGui patch now measures text that wraps at the width it gets. Apps that use the patch need to copy the new patch file and rebuild NodeGui's add-on.
+
 ## 0.1.6
 
 ### Patch Changes
