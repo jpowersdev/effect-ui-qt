@@ -356,6 +356,28 @@ index 561df875792115d4388fb23c58f6bf1ae606b666..3e3fb23334f1a693283be9f4a7584e7f
        InstanceMethod("resize", &WidgetWrapName::resize),                       \
        InstanceMethod("close", &WidgetWrapName::close),                         \
        InstanceMethod("mapFrom", &WidgetWrapName::mapFrom),                     \
+diff --git a/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp b/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
+index 24a53da524354af27d61e848d60cb66ec99bb7d7..7b68305e821717c59effb7f72e4b1eb01a1b07e1 100644
+--- a/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
++++ b/src/cpp/include/nodegui/core/FlexLayout/flexlayout.hpp
+@@ -1,6 +1,5 @@
+ #pragma once
+ #include <QLayout>
+-#include <QTimer>
+ 
+ #include "Extras/Export/export.h"
+ #include "QtWidgets/QLayout/qlayout_macro.h"
+@@ -29,10 +28,7 @@ class DLL_EXPORT FlexLayout : public QLayout, public EventWidget {
+   void restoreNodeMinStyle(YGValue &previousMinWidth,
+                            YGValue &previousMinHeight);
+ 
+-  // performance memebers
+-  QTimer throttleTimer;
+   QRect cachedRect;
+-  // end of performance memeber
+  private slots:
+   void performLayout();
+ 
 diff --git a/src/cpp/include/nodegui/core/Simulate/simulate.h b/src/cpp/include/nodegui/core/Simulate/simulate.h
 new file mode 100644
 index 0000000000000000000000000000000000000000..7f869c3d51536e89abb042052933063ea35e6c48
@@ -570,6 +592,42 @@ index ae8121ebc0a0d12059295b66ee61f9a0dfc942f0..3e34301a86829fd97f2f7765f32c3690
    this->instance->addChild(item);
  
    return env.Null();
+diff --git a/src/cpp/lib/core/FlexLayout/flexlayout.cpp b/src/cpp/lib/core/FlexLayout/flexlayout.cpp
+index e60917ce25dd10f1f32601794c4463466f95ec67..138261a5aa818aa71aeea22064ece067f825506e 100644
+--- a/src/cpp/lib/core/FlexLayout/flexlayout.cpp
++++ b/src/cpp/lib/core/FlexLayout/flexlayout.cpp
+@@ -10,12 +10,6 @@
+ FlexLayout::FlexLayout(QWidget* parentWidget, YGNodeRef parentNode)
+     : QLayout(parentWidget) {
+   this->node = parentNode;
+-  // Throttle the setGeometry calls that may happen when dealing with huge
+-  // lists.
+-  this->throttleTimer.setTimerType(Qt::PreciseTimer);
+-  this->throttleTimer.setSingleShot(true);
+-  QObject::connect(&this->throttleTimer, &QTimer::timeout, this,
+-                   &FlexLayout::performLayout);
+ }
+ 
+ FlexLayout::~FlexLayout() {
+@@ -154,13 +148,11 @@ QSize FlexLayout::minimumSize() const {
+ 
+ void FlexLayout::setGeometry(const QRect& rect) {
+   this->cachedRect = rect;
+-
+-  if (this->throttleTimer.isActive()) {
+-    return;
+-  }
+-
+-  this->throttleTimer.start(10);
+-  // This will call performLayout and throttle requests between 10ms.
++  // Lay out now, not on a 10ms timer: deferring it left each nesting level a
++  // timer tick behind its parent, so Qt painted widgets at their old or
++  // default geometry for several frames after every change. Yoga only
++  // recalculates dirty nodes, so a repeated call is cheap.
++  this->performLayout();
+ }
+ 
+ void FlexLayout::performLayout() {
 diff --git a/src/cpp/lib/core/Simulate/simulate.cpp b/src/cpp/lib/core/Simulate/simulate.cpp
 new file mode 100644
 index 0000000000000000000000000000000000000000..6943b7fcf80123bedc6fd98d7a790f6a18370948
