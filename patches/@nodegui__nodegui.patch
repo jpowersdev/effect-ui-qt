@@ -628,6 +628,48 @@ index e60917ce25dd10f1f32601794c4463466f95ec67..138261a5aa818aa71aeea22064ece067
  }
  
  void FlexLayout::performLayout() {
+diff --git a/src/cpp/lib/core/FlexLayout/flexutils.cpp b/src/cpp/lib/core/FlexLayout/flexutils.cpp
+index dc1fed0b1b4594ad195d31996331dc183037b76f..89effb5340531edbb6d0d12a9ac2cc480c199223 100644
+--- a/src/cpp/lib/core/FlexLayout/flexutils.cpp
++++ b/src/cpp/lib/core/FlexLayout/flexutils.cpp
+@@ -1,5 +1,9 @@
+ #include "core/FlexLayout/flexutils.h"
+ 
++#include <QLabel>
++#include <algorithm>
++#include <cmath>
++
+ FlexNodeContext::FlexNodeContext(void* widget) {
+   this->_widget = widget;
+   this->_layoutItem = nullptr;
+@@ -68,6 +72,27 @@ YGSize flexutils::measureQtWidget(YGNodeRef node, float _width,
+   QSize size = widget->sizeHint();
+   float width = static_cast<float>(size.width());
+   float height = static_cast<float>(size.height());
++  // Text that wraps is as tall as it needs to be at the width it gets, not at
++  // the width its size hint guesses (narrower still for selectable text, so it
++  // came out too tall and the extra showed as space around it).
++  if (widget->hasHeightForWidth() && widthMode != YGMeasureModeUndefined &&
++      !std::isnan(_width)) {
++    int available = static_cast<int>(_width);
++    int w = available;
++    if (widthMode == YGMeasureModeAtMost) {
++      // Only as wide as its text on one line, when that fits.
++      if (QLabel* label = qobject_cast<QLabel*>(widget)) {
++        QMargins m = label->contentsMargins();
++        int oneLine = label->fontMetrics().horizontalAdvance(label->text()) +
++                      m.left() + m.right() + 2 * label->margin() + 1;
++        w = std::min(available, oneLine);
++      }
++    }
++    if (w > 0) {
++      width = static_cast<float>(w);
++      height = static_cast<float>(widget->heightForWidth(w));
++    }
++  }
+   return YGSize{
+       width,
+       height,
 diff --git a/src/cpp/lib/core/Simulate/simulate.cpp b/src/cpp/lib/core/Simulate/simulate.cpp
 new file mode 100644
 index 0000000000000000000000000000000000000000..6943b7fcf80123bedc6fd98d7a790f6a18370948

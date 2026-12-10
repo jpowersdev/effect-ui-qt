@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@nodegui/nodegui': ead82fa7a619c44266960b90759ead881fdbe52c5b8437ae95942183ebc88911
+  '@nodegui/nodegui': 4fb08a897b53d52a8d430ca93cea3658b79890ef4576524158e665c0bdf93183
 
 importers:
 
@@ -25,7 +25,7 @@ importers:
         version: 4.2.1(effect@4.2.1)(vitest@5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1)))
       '@nodegui/nodegui':
         specifier: 0.74.2
-        version: 0.74.2(patch_hash=ead82fa7a619c44266960b90759ead881fdbe52c5b8437ae95942183ebc88911)
+        version: 0.74.2(patch_hash=4fb08a897b53d52a8d430ca93cea3658b79890ef4576524158e665c0bdf93183)
       '@types/node':
         specifier: ^24.10.0
         version: 24.19.4
@@ -1259,7 +1259,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@nodegui/nodegui@0.74.2(patch_hash=ead82fa7a619c44266960b90759ead881fdbe52c5b8437ae95942183ebc88911)':
+  '@nodegui/nodegui@0.74.2(patch_hash=4fb08a897b53d52a8d430ca93cea3658b79890ef4576524158e665c0bdf93183)':
     dependencies:
       '@nodegui/artifact-installer': 1.1.0
       '@nodegui/qode': 24.12.0-rc19
