@@ -77,12 +77,14 @@ NodeGui 0.74.2:
 | Item ownership | Collecting an item's wrapper deleted the item even after a view owned it, so the view's own delete crashed. |
 | Bug fixes | `QTabWidget.insertTab`/`addTab`/`removeTab`, `QMenu.addMenu`, `QMessageBox.setDefaultButton`, and `QDialog`'s `finished` and `rejected`. |
 | `FlexLayout` lays out at once | Stock `FlexLayout::setGeometry` defers its layout to a 10ms timer, so each level of nesting lands a tick after its parent and Qt paints the steps in between: new widgets at their default place, then moved. Every screen change flickered. |
+| Wrapped text measured at its width | `FlexLayout` measured every widget by its size hint alone, so a word-wrapped label guessed where it would wrap and came out too tall (a selectable one more so), with the extra showing as space around it. It now asks the label's height for the width it gets. |
 
 The host detects the patch and works without it. On stock NodeGui, an app loses:
 
 - the caret position in a controlled `textarea`, which jumps to the start;
 - memory for item wrappers: the host keeps every `tree` and `table` item's wrapper to avoid the crash;
 - flicker-free updates: each change paints widgets out of place for a few frames while nested layouts catch up;
+- tight wrapped text: a word-wrapped label is as tall as a guess at its width, often taller than its text, more so when selectable;
 - most of `QtTest`'s real input. `click`, `type`, `pressEnter`, `choose` and `trigger` fall back to Qt's API,
   and the other input steps throw.
 
