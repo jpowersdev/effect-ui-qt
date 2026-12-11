@@ -203,6 +203,49 @@ describe("QtHost on real widgets", () => {
       assert.isAbove(app.find("#cell1").width(), 0)
       assert.strictEqual(app.find("#cell1").height(), app.find("#cell0").height())
     }))
+
+  it.effect("gives back a removed border's room, and keeps a border the next style has", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Styled: { step: Schema.Number } })
+      const styles: ReadonlyArray<Qt.Style> = [
+        { borderWidth: 10, borderStyle: "solid", borderColor: "red", borderRadius: 12 },
+        { borderWidth: 4, borderStyle: "solid", borderColor: "blue", borderRadius: 12 },
+        { backgroundColor: "blue", borderRadius: 12 },
+        { qss: "border-top: 6px solid red; padding: 7px;" },
+        {}
+      ]
+      const Box = Qt.component({ name: "Box", model: Schema.Number, message: Msg }).make({
+        init: () => 0,
+        update: { Styled: (_, { step }) => step },
+        view: (h, step) =>
+          h.view.children(
+            // The same widget through every style.
+            h.view.attr("id", "box").style({ width: 200, height: 100, ...styles[step] }).children(
+              h.view.attr("id", "inside").style({ flex: 1 })
+            )
+          )
+      })
+      const app = yield* QtTest.mount(Box, {})
+      const inside = () => {
+        const box = app.find("#inside").geometry()
+        return `${box.left()},${box.top()} ${box.width()}x${box.height()}`
+      }
+      const seen = [inside()]
+      for (const step of [1, 2, 3, 4]) {
+        app.root.send(Msg.Styled({ step }))
+        yield* app.settle
+        seen.push(inside())
+      }
+      assert.deepStrictEqual(seen, [
+        "10,10 180x80",
+        // A border the next style also has stays: the child doesn't cover it.
+        "4,4 192x92",
+        "0,0 200x100",
+        // A raw `qss` border and padding, then none.
+        "7,13 186x80",
+        "0,0 200x100"
+      ])
+    }))
 })
 
 describe("closing a mount's scope", () => {

@@ -116,3 +116,103 @@ export const compile = (
   if (style?.qss !== undefined) css += `${style.qss}\n`
   return { css, yoga, yogaKeys, margins: leaf && style !== undefined ? marginsOf(style) : [0, 0, 0, 0] }
 }
+
+// NodeGui runs an inline stylesheet through postcss-nodegui-autoprefixer,
+// which turns these declarations into the `qproperty-y*` Yoga properties
+// named here. Qt sets a stylesheet's properties when it polishes the widget
+// and never unsets them, so a declaration a later stylesheet leaves out would
+// keep its effect: a removed border would keep its room. The host resets each
+// one a stylesheet dropped. `display` is left out: the host sets it itself.
+const prefixed: Readonly<Record<string, string>> = {
+  "align-items": "yAlignItems",
+  "align-content": "yAlignContent",
+  "align-self": "yAlignSelf",
+  "justify-content": "yJustifyContent",
+  direction: "yDirection",
+  "flex-direction": "yFlexDirection",
+  overflow: "yOverflow",
+  position: "yPosition",
+  "flex-wrap": "yFlexWrap",
+  flex: "yFlex",
+  "flex-grow": "yFlexGrow",
+  "flex-shrink": "yFlexShrink",
+  "aspect-ratio": "yAspectRatio",
+  top: "yTop",
+  right: "yRight",
+  bottom: "yBottom",
+  left: "yLeft",
+  "flex-basis": "yFlexBasis",
+  "min-width": "yMinWidth",
+  "min-height": "yMinHeight",
+  width: "yWidth",
+  height: "yHeight",
+  "max-width": "yMaxWidth",
+  "max-height": "yMaxHeight",
+  "padding-top": "yPaddingTop",
+  "padding-right": "yPaddingRight",
+  "padding-bottom": "yPaddingBottom",
+  "padding-left": "yPaddingLeft",
+  "padding-horizontal": "yPaddingHorizontal",
+  "padding-vertical": "yPaddingVertical",
+  padding: "yPadding",
+  "margin-top": "yMarginTop",
+  "margin-right": "yMarginRight",
+  "margin-bottom": "yMarginBottom",
+  "margin-left": "yMarginLeft",
+  "margin-horizontal": "yMarginHorizontal",
+  "margin-vertical": "yMarginVertical",
+  margin: "yMargin",
+  "border-top": "yBorderTop",
+  "border-right": "yBorderRight",
+  "border-bottom": "yBorderBottom",
+  "border-left": "yBorderLeft",
+  "border-horizontal": "yBorderHorizontal",
+  "border-vertical": "yBorderVertical",
+  border: "yBorder",
+  "border-top-width": "yBorderTop",
+  "border-right-width": "yBorderRight",
+  "border-bottom-width": "yBorderBottom",
+  "border-left-width": "yBorderLeft",
+  "border-horizontal-width": "yBorderHorizontal",
+  "border-vertical-width": "yBorderVertical",
+  "border-width": "yBorder"
+}
+
+// What unsets each one. Borders are numbers, where NaN is Yoga's "undefined":
+// zero would hide a border the stylesheet sets for every edge.
+const prefixedDefaults: Readonly<Record<string, string | number>> = {
+  ...Object.fromEntries(Object.keys(yogaDefaults).map((key) => [yogaProperty(key), yogaDefaults[key]!])),
+  yDirection: "inherit",
+  yOverflow: "visible",
+  yAspectRatio: Number.NaN,
+  yBorderTop: Number.NaN,
+  yBorderRight: Number.NaN,
+  yBorderBottom: Number.NaN,
+  yBorderLeft: Number.NaN,
+  yBorderHorizontal: Number.NaN,
+  yBorderVertical: Number.NaN,
+  yBorder: Number.NaN
+}
+
+const declaration = /(?:^|[;{\s])(-?[a-zA-Z][a-zA-Z-]*)\s*:/g
+
+/** The Yoga properties a stylesheet sets through NodeGui's `qproperty-y*` preprocessing. */
+export const prefixedProperties = (css: string): ReadonlySet<string> => {
+  const found = new Set<string>()
+  for (const [, name] of css.matchAll(declaration)) {
+    const property = prefixed[name!] ?? (name!.startsWith("qproperty-y") ? name!.slice("qproperty-".length) : undefined)
+    if (property !== undefined && property in prefixedDefaults) found.add(property)
+  }
+  return found
+}
+
+/** Unsets the Yoga properties `previous` set that `next` doesn't. */
+export const resetDropped = (
+  widget: { setProperty(name: string, value: string | number): void },
+  previous: ReadonlySet<string> | undefined,
+  next: ReadonlySet<string>
+): void => {
+  for (const property of previous ?? []) {
+    if (!next.has(property)) widget.setProperty(property, prefixedDefaults[property]!)
+  }
+}
