@@ -204,6 +204,11 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   const contextMenuHosts = new WeakSet<QWidget>()
   // Mount containers whose painting `unmounting` paused.
   const frozen = new Set<QWidget>()
+  // Widgets hidden with `visible(false)`, and those whose subtree changed while
+  // they were (see `touched`), to lay out again when they're shown.
+  const hidden = new Set<QWidget>()
+  const stale = new Set<QWidget>()
+  const reshown = new Set<QWidget>()
   let suppressed = 0
   let focused: QWidget | undefined
   let lastTitle: string | undefined
@@ -483,6 +488,39 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     node.updateGeometry()
   }
 
+  // -- hidden subtrees -------------------------------------------------------
+  //
+  // Yoga lays out the whole tree at once, but each FlexLayout applies what it
+  // computed to its own children only, and Qt runs a widget's layout only when
+  // something invalidates it or the widget resizes. Under a `display: none`
+  // ancestor Yoga gives every node a zero size: a layout that runs there, as
+  // one does after a change, sets its children to zero. When the ancestor is
+  // shown, the widgets in between come back at the size they had, so nothing
+  // runs their layouts again and their children stay at zero: a panel comes
+  // back blank. So a change under a hidden widget marks it, and showing a
+  // marked widget runs the layouts below it again.
+
+  /** Marks the hidden widgets at and above `node`: a change there lays out under them. */
+  const touched = (node: HostNode | undefined): void => {
+    if (hidden.size === 0) return
+    for (let at = node; at !== undefined; at = parents.get(at)) {
+      if (at instanceof QWidget && hidden.has(at)) stale.add(at)
+    }
+  }
+
+  /** Runs the flex layouts at and below `node` again, except under widgets still hidden. */
+  const relayout = (node: QWidget): void => {
+    stale.delete(node)
+    const layout = layoutOf(node)
+    // `update` marks the layout for another pass without measuring its
+    // children again, and `activate` runs that pass now.
+    layout?.update()
+    layout?.activate()
+    for (const child of children.get(node) ?? []) {
+      if (child instanceof QWidget && !kindOf(child)?.overlay && !hidden.has(child)) relayout(child)
+    }
+  }
+
   // -- structure ------------------------------------------------------------
 
   const nextWidget = (list: ReadonlyArray<HostNode>, from: number): QWidget | undefined => {
@@ -653,7 +691,12 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     if (node instanceof QScrollArea) scrollAreas.delete(node)
     if (isObj(node)) {
       freed.add(node)
-      if (node instanceof QWidget) pendingFocus.delete(node)
+      if (node instanceof QWidget) {
+        pendingFocus.delete(node)
+        hidden.delete(node)
+        stale.delete(node)
+        reshown.delete(node)
+      }
       overlays.delete(node)
       dirtyMenus.delete(node)
       options?.onFree?.(node)
@@ -715,6 +758,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
 
     setText(node, text) {
       if (!(node instanceof TextSlot)) return
+      touched(node)
       node.text = text
       const parent = parents.get(node)
       if (isObj(parent)) syncText(parent)
@@ -724,6 +768,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     // them (`QPushButton[variant="primary"]`). `id` is the objectName (`#id`).
     setAttr(node, name, value) {
       if (!(node instanceof QWidget)) return
+      touched(node)
       if (name === "id") {
         node.setObjectName(value ?? "")
         // NodeGui's inline styles select on the objectName, so rebuild them.
@@ -744,6 +789,17 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
         if (Equal.equals(last.get(name), value)) return
         last.set(name, value)
       }
+      if (name === "visible" && node instanceof QWidget) {
+        if (value === false) {
+          // Qt doesn't run a hidden widget's own layout, so hiding marks only
+          // the hidden widgets above it.
+          hidden.add(node)
+          touched(parents.get(node))
+        } else {
+          if (hidden.delete(node) && stale.has(node)) reshown.add(node)
+          touched(node)
+        }
+      } else touched(node)
       const kind = kindOf(node)
       if (valueProps.has(name) && kind?.value !== undefined) {
         if (value === undefined) wanted.delete(node)
@@ -794,6 +850,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
 
     insertBefore(parent, node, ref) {
       if (parent instanceof TextSlot) throw new Error("A text node can't hold children")
+      touched(parent)
+      touched(parents.get(node))
       if (parent instanceof QWidget) thaw(parent)
       detach(node)
       const list = childrenOf(parent)
@@ -819,6 +877,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     },
 
     remove(node) {
+      touched(parents.get(node))
       detach(node)
       if (isObj(node)) removed.add(node)
     },
@@ -830,6 +889,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
         for (const node of nodes) this.remove(node)
         return
       }
+      touched(parent)
       const list = childrenOf(parent)
       const gone = new Set(nodes)
       const layout = layoutOf(parent)
@@ -903,6 +963,17 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
         else if (!focus && node.hasFocus()) node.clearFocus()
       }
       pendingFocus.clear()
+      // After every change in the flush, and once from the top when a widget
+      // is shown with its ancestor.
+      for (const node of reshown) {
+        if (freed.has(node) || hidden.has(node)) continue
+        let under = false
+        for (let at = parents.get(node); at !== undefined && !under; at = parents.get(at)) {
+          under = at instanceof QWidget && reshown.has(at)
+        }
+        if (!under) relayout(node)
+      }
+      reshown.clear()
       for (const area of scrollAreas) fitScroll(area)
     },
 

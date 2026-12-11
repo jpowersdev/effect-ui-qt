@@ -160,6 +160,49 @@ describe("QtHost on real widgets", () => {
       assert.strictEqual(padded - moved.sizeHint().width(), 14, "padding on a leaf is content margins")
       assert.isTrue(app.find("#hidden").isVisible())
     }))
+
+  it.effect("lays out a nested hidden subtree again when it's shown", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Shown: { outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Number } })
+      const Model = Schema.Struct({ outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Number })
+      const Panel = Qt.component({ name: "Panel", model: Model, message: Msg }).make({
+        init: () => ({ outer: true, inner: true, rows: 1 }),
+        update: { Shown: (_, shown) => ({ outer: shown.outer, inner: shown.inner, rows: shown.rows }) },
+        view: (h, model) =>
+          h.view.style({ flex: 1, flexDirection: "row" }).children(
+            h.view.style({ flex: 1 }),
+            h.view.attr("id", "outer").visible(model.outer).style({ width: 200 }).children(
+              h.view.attr("id", "inner").visible(model.inner).style({ flex: 1 }).children(
+                h.view.attr("id", "row").style({ flexDirection: "row" }).children(
+                  ...Array.from({ length: model.rows }, (_, i) => h.text.key(String(i)).attr("id", `cell${i}`).children(`cell ${i}`))
+                )
+              )
+            )
+          )
+      })
+      const app = yield* QtTest.mount(Panel, {}, { width: 500, height: 300 })
+      const size = (id: string) => `${app.find(id).width()}x${app.find(id).height()}`
+      const shown = ["#outer", "#inner", "#row", "#cell0"].map(size)
+      const show = (outer: boolean, inner: boolean, rows = 1) =>
+        Effect.andThen(Effect.sync(() => app.root.send(Msg.Shown({ outer, inner, rows }))), app.settle)
+      // Both hidden and shown again in one update each: the panel came back blank.
+      yield* show(false, false)
+      yield* show(true, true)
+      assert.deepStrictEqual(["#outer", "#inner", "#row", "#cell0"].map(size), shown)
+      // The inner one shown first, while its parent is still hidden.
+      yield* show(true, false)
+      yield* show(false, false)
+      yield* show(false, true)
+      yield* show(true, true)
+      assert.deepStrictEqual(["#outer", "#inner", "#row", "#cell0"].map(size), shown)
+      // Content that changed while hidden.
+      yield* show(false, false)
+      yield* show(false, false, 2)
+      yield* show(true, true, 2)
+      assert.strictEqual(app.find("#row").width(), 200)
+      assert.isAbove(app.find("#cell1").width(), 0)
+      assert.strictEqual(app.find("#cell1").height(), app.find("#cell0").height())
+    }))
 })
 
 describe("closing a mount's scope", () => {
