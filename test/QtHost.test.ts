@@ -246,6 +246,40 @@ describe("QtHost on real widgets", () => {
         "0,0 200x100"
       ])
     }))
+
+  it.effect("grows a push button to a styled height, and leaves others at Qt's", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Restyled: {} })
+      const Buttons = Qt.component({ name: "Buttons", model: Schema.Boolean, message: Msg }).make({
+        init: () => true,
+        update: { Restyled: () => false },
+        view: (h, sized) =>
+          h.view.children(
+            h.button.attr("id", "tall").style(sized ? { height: 60 } : {}).on("clicked", Msg.Restyled()).children("Tall"),
+            h.view.style({ height: 120 }).children(
+              h.button.attr("id", "fill").style({ flex: 1 }).children("Fill"),
+              h.button.attr("id", "cover").style({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 })
+                .children("")
+            ),
+            // Beside a taller view in a row: as Qt sizes it, flex or not.
+            h.view.style({ flexDirection: "row" }).children(
+              h.view.style({ width: 40, height: 100 }),
+              h.button.attr("id", "plain").children("Plain"),
+              h.button.attr("id", "wide").style({ flex: 1, minWidth: 64 }).children("Wide")
+            )
+          )
+      })
+      const app = yield* QtTest.mount(Buttons, {})
+      const natural = app.find("#plain").sizeHint().height()
+      assert.isBelow(natural, 60)
+      assert.strictEqual(app.find("#tall").height(), 60)
+      assert.strictEqual(app.find("#fill").height(), 120)
+      assert.strictEqual(app.find("#cover").height(), 120)
+      assert.strictEqual(app.find("#plain").height(), natural)
+      assert.strictEqual(app.find("#wide").height(), natural)
+      yield* app.click("Tall")
+      assert.strictEqual(app.find("#tall").height(), natural, "back to Qt's height once unstyled")
+    }))
 })
 
 describe("closing a mount's scope", () => {
