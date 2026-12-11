@@ -17,9 +17,11 @@ import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import {
   FlexLayout,
+  QAbstractSpinBox,
   QAction,
   QApplication,
   QClipboardMode,
+  QComboBox,
   QGroupBox,
   QIcon,
   QKeyEvent,
@@ -112,6 +114,17 @@ const contentKeys: ReadonlySet<string> = new Set([
 
 // Qt::CustomContextMenu.
 const CustomContextMenu = 3
+
+// For a widget Qt holds to the height it prefers (a vertical size policy of
+// Fixed), the horizontal policy its class sets for itself.
+const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined =>
+  node instanceof QPushButton || node instanceof QAbstractSpinBox
+    ? QSizePolicyPolicy.Minimum
+    : node instanceof QLineEdit
+    ? QSizePolicyPolicy.Expanding
+    : node instanceof QComboBox
+    ? QSizePolicyPolicy.Preferred
+    : undefined
 
 interface Styled {
   style: Qt.Style | undefined
@@ -213,8 +226,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   const hidden = new Set<QWidget>()
   const stale = new Set<QWidget>()
   const reshown = new Set<QWidget>()
-  // Push buttons let grow to the height their style gives them.
-  const tallButtons = new WeakSet<QPushButton>()
+  // Fields let grow to the height their style gives them (see `fitHeight`).
+  const tallFields = new WeakSet<QWidget>()
   let suppressed = 0
   let focused: QWidget | undefined
   let lastTitle: string | undefined
@@ -438,12 +451,14 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     state.prefixed = prefixed.size === 0 ? undefined : prefixed
   }
 
-  // Qt holds a push button to the height it prefers (its vertical size
-  // policy is Fixed), whatever Yoga gives it, so a styled height, a flex in a
-  // column or an absolute top and bottom did nothing. A button styled to a
-  // height may take it; any other keeps Qt's policy, so a button beside a
-  // taller widget in a row doesn't stretch to it.
-  const fitButton = (node: QPushButton): void => {
+  // Qt holds a push button and a single-line field to the height it prefers
+  // (its vertical size policy is Fixed), whatever Yoga gives it, so a styled
+  // height, a flex in a column or an absolute top and bottom did nothing. One
+  // styled to a height may take it; any other keeps Qt's policy, so a button
+  // beside a taller widget in a row doesn't stretch to it.
+  const fitHeight = (node: QWidget): void => {
+    const across = fixedHeight(node)
+    if (across === undefined) return
     const style = styledOf(node).style ?? {}
     const parent = parents.get(node)
     const direction = parent instanceof QWidget ? styledOf(parent).style?.flexDirection : undefined
@@ -452,11 +467,10 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       (style.position === "absolute" && style.top !== undefined && style.bottom !== undefined) ||
       (column && (style.flex !== undefined || style.flexGrow !== undefined || style.flexBasis !== undefined)) ||
       (!column && style.alignSelf === "stretch")
-    if (tall === tallButtons.has(node)) return
-    if (tall) tallButtons.add(node)
-    else tallButtons.delete(node)
-    // QPushButton's own policy is Minimum across, Fixed down.
-    node.setSizePolicy(QSizePolicyPolicy.Minimum, tall ? QSizePolicyPolicy.Preferred : QSizePolicyPolicy.Fixed)
+    if (tall === tallFields.has(node)) return
+    if (tall) tallFields.add(node)
+    else tallFields.delete(node)
+    node.setSizePolicy(across, tall ? QSizePolicyPolicy.Preferred : QSizePolicyPolicy.Fixed)
   }
 
   const applyYoga = (node: QWidget, yoga: ReadonlyArray<readonly [string, string]>): void => {
@@ -521,11 +535,9 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       node.setInlineStyle(compiled.css)
     }
     if (leaf) node.setContentsMargins(...compiled.margins)
-    if (node instanceof QPushButton) fitButton(node)
-    // A button's flex grows it down only in a column.
-    else if (!leaf) {
-      for (const child of children.get(node) ?? []) if (child instanceof QPushButton) fitButton(child)
-    }
+    fitHeight(node)
+    // A field's flex grows it down only in a column.
+    if (!leaf) for (const child of children.get(node) ?? []) if (child instanceof QWidget) fitHeight(child)
     // Yoga changes don't reach Qt's layout on their own.
     if (!leaf) layoutOf(node)?.invalidate()
     const parent = parents.get(node)
@@ -636,7 +648,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
         const before = index < 0 ? undefined : nextWidget(list, index + 1)
         if (before === undefined) layout.addWidget(node)
         else layout.insertChildBefore(node, before)
-        if (node instanceof QPushButton) fitButton(node)
+        fitHeight(node)
         if (styledOf(node).visible) node.show()
         return
       }

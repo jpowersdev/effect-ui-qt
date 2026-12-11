@@ -280,6 +280,41 @@ describe("QtHost on real widgets", () => {
       yield* app.click("Tall")
       assert.strictEqual(app.find("#tall").height(), natural, "back to Qt's height once unstyled")
     }))
+
+  it.effect("grows a single-line field to a styled height, and leaves others at Qt's", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Restyled: {} })
+      const fields = ["input", "select", "spinBox", "dateInput"] as const
+      const Fields = Qt.component({ name: "Fields", model: Schema.Boolean, message: Msg }).make({
+        init: () => true,
+        update: { Restyled: () => false },
+        view: (h, sized) =>
+          h.view.style({ width: 300 }).children(
+            ...fields.map((tag) => h[tag].attr("id", tag).style(sized ? { height: 50 } : {})),
+            h.input.attr("id", "plain"),
+            h.button.attr("id", "unsize").on("clicked", Msg.Restyled()).children("Unsize"),
+            h.view.style({ flexDirection: "row" }).children(
+              h.view.style({ width: 40, height: 100 }),
+              h.input.attr("id", "beside").style({ flex: 1 })
+            )
+          )
+      })
+      const app = yield* QtTest.mount(Fields, {})
+      for (const tag of fields) {
+        const field = app.find(`#${tag}`)
+        assert.isBelow(field.sizeHint().height(), 50, tag)
+        assert.strictEqual(field.height(), 50, tag)
+        assert.strictEqual(field.width(), 300, `${tag} keeps its width`)
+      }
+      const natural = app.find("#plain").sizeHint().height()
+      assert.strictEqual(app.find("#plain").height(), natural)
+      assert.strictEqual(app.find("#beside").height(), natural)
+      yield* app.click("Unsize")
+      for (const tag of fields) {
+        const field = app.find(`#${tag}`)
+        assert.strictEqual(field.height(), field.sizeHint().height(), `${tag} back to Qt's height once unstyled`)
+      }
+    }))
 })
 
 describe("closing a mount's scope", () => {
