@@ -473,6 +473,17 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     node.setSizePolicy(across, tall ? QSizePolicyPolicy.Preferred : QSizePolicyPolicy.Fixed)
   }
 
+  // NodeGui scopes an inline style to the widget's objectName (`#name`), and
+  // names a widget that has none with a cuid2 id, which takes it about 85 µs:
+  // most of the cost of styling a widget. A name from a counter is unique
+  // enough within this process.
+  let names = 0
+  const nextName = (): string => `__style${++names}`
+  const setInlineStyle = (node: QWidget, css: string): void => {
+    if (node.objectName() === "") node.setObjectName(nextName())
+    node.setInlineStyle(css)
+  }
+
   const applyYoga = (node: QWidget, yoga: ReadonlyArray<readonly [string, string]>): void => {
     for (const [property, value] of yoga) node.setProperty(property, value)
   }
@@ -519,7 +530,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       applyYoga(inner, compiled.yoga)
       if (compiled.css !== "" || innerState.styled) {
         innerState.styled = compiled.css !== ""
-        inner.setInlineStyle(compiled.css)
+        setInlineStyle(inner, compiled.css)
       }
       layoutOf(node)?.invalidate()
       if (node instanceof QMainWindow) return
@@ -532,7 +543,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     node.setProperty("yDisplay", state.visible ? "flex" : "none")
     if (compiled.css !== "" || state.styled) {
       state.styled = compiled.css !== ""
-      node.setInlineStyle(compiled.css)
+      setInlineStyle(node, compiled.css)
     }
     if (leaf) node.setContentsMargins(...compiled.margins)
     fitHeight(node)
@@ -828,7 +839,8 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       if (!(node instanceof QWidget)) return
       touched(node)
       if (name === "id") {
-        node.setObjectName(value ?? "")
+        // A styled widget keeps a name for its style to select on.
+        node.setObjectName(value ?? (styled.has(node) ? nextName() : ""))
         // NodeGui's inline styles select on the objectName, so rebuild them.
         if (styled.has(node)) applyStyle(node)
         return
