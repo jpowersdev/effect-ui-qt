@@ -117,6 +117,8 @@ interface Styled {
   yogaKeys: ReadonlySet<string> | undefined
   /** Whether the widget has an inline stylesheet to clear. */
   styled: boolean
+  /** The Yoga properties its stylesheet sets, through NodeGui's preprocessing. */
+  prefixed: ReadonlySet<string> | undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -415,10 +417,21 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
   const styledOf = (node: QWidget): Styled => {
     let state = styled.get(node)
     if (state === undefined) {
-      state = { style: undefined, visible: true, yogaKeys: undefined, styled: false }
+      state = { style: undefined, visible: true, yogaKeys: undefined, styled: false, prefixed: undefined }
       styled.set(node, state)
     }
     return state
+  }
+
+  // A stylesheet's `border` or `padding` reaches Yoga as a property Qt sets
+  // when it polishes the widget, and nothing unsets it once a later stylesheet
+  // drops the declaration. Unset those, and only those: a property the new
+  // stylesheet still sets is Qt's to apply at its next polish, which can come
+  // after this (a widget not yet shown hasn't been polished).
+  const unprefix = (node: QWidget, state: Styled, css: string): void => {
+    const prefixed = Style.prefixedProperties(css)
+    Style.resetDropped(node, state.prefixed, prefixed)
+    state.prefixed = prefixed.size === 0 ? undefined : prefixed
   }
 
   const applyYoga = (node: QWidget, yoga: ReadonlyArray<readonly [string, string]>): void => {
@@ -463,6 +476,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
       const innerState = styledOf(inner)
       const compiled = Style.compile(toContent as Qt.Style, innerState.yogaKeys, false)
       innerState.yogaKeys = compiled.yogaKeys
+      unprefix(inner, innerState, compiled.css)
       applyYoga(inner, compiled.yoga)
       if (compiled.css !== "" || innerState.styled) {
         innerState.styled = compiled.css !== ""
@@ -473,6 +487,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     }
     const compiled = Style.compile(own, state.yogaKeys, leaf)
     state.yogaKeys = compiled.yogaKeys
+    unprefix(node, state, compiled.css)
     applyYoga(node, compiled.yoga)
     // A hidden widget takes no space in the flex layout.
     node.setProperty("yDisplay", state.visible ? "flex" : "none")
