@@ -1,5 +1,17 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.8
+
+### Patch Changes
+
+- [#29](https://github.com/jpowersdev/effect-ui-qt/pull/29) [`cad4bb2`](https://github.com/jpowersdev/effect-ui-qt/commit/cad4bb2eeaac9cea6265e504a95e24d60a98b357) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Let a push button take the height its style gives it. Qt holds a `QPushButton` to the height it prefers, whatever the layout gives it, so a button's `height`, `minHeight`, `maxHeight`, `flex` in a column, or absolute `top` and `bottom` did nothing. The host now lets a button styled to a height take it. Other buttons keep Qt's sizing, so a button beside a taller widget in a row still doesn't stretch to it.
+
+- [#30](https://github.com/jpowersdev/effect-ui-qt/pull/30) [`86dd335`](https://github.com/jpowersdev/effect-ui-qt/commit/86dd33591c1be9f5b5e79eda00dd608fe17adc8d) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Let a single-line field take the height its style gives it. Like a push button, Qt holds an `input`, `select`, `spinBox` or `dateInput` to the height it prefers, whatever the layout gives it, so a styled `height` did nothing: an `input` styled to 50 stayed 25. These now take a styled height the way buttons do, and keep Qt's sizing otherwise.
+
+- [#26](https://github.com/jpowersdev/effect-ui-qt/pull/26) [`412de1f`](https://github.com/jpowersdev/effect-ui-qt/commit/412de1f6ac76d5780899d5a0685dc31e46eff9b1) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Lay out a hidden subtree again when it's shown. A view hidden with `visible(false)` inside another hidden view could come back blank: Yoga sizes everything under a `display: none` view at zero, a layout that ran there in the meantime set its children to zero, and the views in between came back at their old size, so nothing laid them out again. The host now notes a change under a hidden view and, when that view is shown, runs the layouts below it again. A view hidden and shown with nothing changed under it costs nothing extra.
+
+- [#28](https://github.com/jpowersdev/effect-ui-qt/pull/28) [`fc75582`](https://github.com/jpowersdev/effect-ui-qt/commit/fc75582a919f0c8b6f456efe949898c66f84bfb4) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Give back the room of a border a widget's style no longer has. NodeGui turns a stylesheet's `border`, `border-width`, `border-top`, `padding`, `min-width` and similar declarations, including those in `qss`, into Yoga properties that Qt sets when it polishes the widget and never unsets. So when a widget was restyled without its border, the border's room stayed in the layout, and its content stayed inset. The host now unsets each of these the new stylesheet drops, and leaves alone those it still sets, for Qt to apply. A widget no longer needs a `0px` border to give the room back.
+
 ## 0.1.7
 
 ### Patch Changes
