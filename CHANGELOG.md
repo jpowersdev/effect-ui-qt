@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.9
+
+### Patch Changes
+
+- [#31](https://github.com/jpowersdev/effect-ui-qt/pull/31) [`d55cbb5`](https://github.com/jpowersdev/effect-ui-qt/commit/d55cbb5ffb1f4cba108ee74e5097998f2880fa44) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Style widgets faster. NodeGui scopes a widget's inline style to its object name, and names a widget that has none with a cuid2 id, which took about 85 µs per widget: most of what styling one cost. The host now names a styled widget without an `id` from a counter (`__style1`, `__style2`, …) before styling it. Mounting 2,000 styled widgets went from about 740 ms to about 430 ms. A widget's `id`, when it has one, is still its object name.
+
 ## 0.1.8
 
 ### Patch Changes
