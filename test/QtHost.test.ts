@@ -247,32 +247,45 @@ describe("QtHost on real widgets", () => {
       ])
     }))
 
+  const NamedMsg = UiSchema.TaggedEnum({ Named: { id: Schema.optional(Schema.String) } })
+  const NamedBox = Qt.component({ name: "Box", model: Schema.optional(Schema.String), message: NamedMsg }).make({
+    init: () => undefined,
+    update: { Named: (_, { id }) => id },
+    view: (h, id) =>
+      h.view.children(
+        // A border reaches the layout only when the style selects the box.
+        h.view.attr("id", id).style({ width: 200, height: 100, borderWidth: 10, borderStyle: "solid" })
+          .children(h.view.attr("id", "inside").style({ flex: 1 }))
+      )
+  })
+  const generated = /^__style_[0-9a-f]{8}_\d+$/
+
   it.effect("names a styled widget for its style from a counter, and keeps its style through an id", () =>
     Effect.gen(function*() {
-      const Msg = UiSchema.TaggedEnum({ Named: { id: Schema.optional(Schema.String) } })
-      const Box = Qt.component({ name: "Box", model: Schema.optional(Schema.String), message: Msg }).make({
-        init: () => undefined,
-        update: { Named: (_, { id }) => id },
-        view: (h, id) =>
-          h.view.children(
-            // A border reaches the layout only when the style selects the box.
-            h.view.attr("id", id).style({ width: 200, height: 100, borderWidth: 10, borderStyle: "solid" })
-              .children(h.view.attr("id", "inside").style({ flex: 1 }))
-          )
-      })
-      const app = yield* QtTest.mount(Box, {})
+      const app = yield* QtTest.mount(NamedBox, {})
       const seen = () => {
         const inside = app.find("#inside")
         const box = inside.geometry()
-        return `${inside.parentWidget().objectName().replace(/^__style\d+$/, "<counter>")} ${box.left()},${box.top()}`
+        return `${inside.parentWidget().objectName().replace(generated, "<counter>")} ${box.left()},${box.top()}`
       }
       const names = [seen()]
       for (const id of ["box", undefined]) {
-        app.root.send(Msg.Named({ id }))
+        app.root.send(NamedMsg.Named({ id }))
         yield* app.settle
         names.push(seen())
       }
       assert.deepStrictEqual(names, ["<counter> 10,10", "box 10,10", "<counter> 10,10"])
+    }))
+
+  it.effect("names styled widgets apart across mounts", () =>
+    Effect.gen(function*() {
+      // Each window has a host of its own; a name one gives out, another mustn't.
+      const first = yield* QtTest.mount(NamedBox, {})
+      const second = yield* QtTest.mount(NamedBox, {})
+      const name = (app: typeof first) => app.find("#inside").parentWidget().objectName()
+      assert.match(name(first), generated)
+      assert.match(name(second), generated)
+      assert.notStrictEqual(name(first), name(second))
     }))
 
   it.effect("grows a push button to a styled height, and leaves others at Qt's", () =>

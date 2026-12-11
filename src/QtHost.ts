@@ -126,6 +126,17 @@ const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined =>
     ? QSizePolicyPolicy.Preferred
     : undefined
 
+// NodeGui scopes an inline style to the widget's objectName (`#name`), and
+// names a widget that has none with a cuid2 id, which takes it about 85 µs:
+// most of the cost of styling a widget. So the host names a styled widget
+// itself, from a counter. The name must differ from every other widget's
+// that can hold it, as `#name` also selects a widget inside with that name,
+// so one counter serves every host (each window has its own), and a random
+// prefix keeps apart the names of a second copy of this module.
+const stylePrefix = `__style_${crypto.randomUUID().slice(0, 8)}_`
+let styleNames = 0
+const nextName = (): string => `${stylePrefix}${++styleNames}`
+
 interface Styled {
   style: Qt.Style | undefined
   visible: boolean
@@ -473,12 +484,6 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     node.setSizePolicy(across, tall ? QSizePolicyPolicy.Preferred : QSizePolicyPolicy.Fixed)
   }
 
-  // NodeGui scopes an inline style to the widget's objectName (`#name`), and
-  // names a widget that has none with a cuid2 id, which takes it about 85 µs:
-  // most of the cost of styling a widget. A name from a counter is unique
-  // enough within this process.
-  let names = 0
-  const nextName = (): string => `__style${++names}`
   const setInlineStyle = (node: QWidget, css: string): void => {
     if (node.objectName() === "") node.setObjectName(nextName())
     node.setInlineStyle(css)
