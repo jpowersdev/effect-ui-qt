@@ -247,6 +247,34 @@ describe("QtHost on real widgets", () => {
       ])
     }))
 
+  it.effect("names a styled widget for its style from a counter, and keeps its style through an id", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Named: { id: Schema.optional(Schema.String) } })
+      const Box = Qt.component({ name: "Box", model: Schema.optional(Schema.String), message: Msg }).make({
+        init: () => undefined,
+        update: { Named: (_, { id }) => id },
+        view: (h, id) =>
+          h.view.children(
+            // A border reaches the layout only when the style selects the box.
+            h.view.attr("id", id).style({ width: 200, height: 100, borderWidth: 10, borderStyle: "solid" })
+              .children(h.view.attr("id", "inside").style({ flex: 1 }))
+          )
+      })
+      const app = yield* QtTest.mount(Box, {})
+      const seen = () => {
+        const inside = app.find("#inside")
+        const box = inside.geometry()
+        return `${inside.parentWidget().objectName().replace(/^__style\d+$/, "<counter>")} ${box.left()},${box.top()}`
+      }
+      const names = [seen()]
+      for (const id of ["box", undefined]) {
+        app.root.send(Msg.Named({ id }))
+        yield* app.settle
+        names.push(seen())
+      }
+      assert.deepStrictEqual(names, ["<counter> 10,10", "box 10,10", "<counter> 10,10"])
+    }))
+
   it.effect("grows a push button to a styled height, and leaves others at Qt's", () =>
     Effect.gen(function*() {
       const Msg = UiSchema.TaggedEnum({ Restyled: {} })
