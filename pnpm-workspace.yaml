@@ -4,6 +4,9 @@
 allowBuilds:
   "@nodegui/nodegui": false
   "@nodegui/qode": false
+  # Its install script only swaps its Node launcher for the platform binary,
+  # which the launcher runs anyway.
+  dprint: false
 minimumReleaseAgeExclude:
   - "@effect/vitest@4.2.0"
   - effect@4.2.0

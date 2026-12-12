@@ -20,11 +20,13 @@ Technologies Inc). Keep it close to Effect's: change only what this package need
 
 ## Validation
 
-| Change type                      | Validation                                                  |
-| -------------------------------- | ----------------------------------------------------------- |
-| Runtime source or test changes   | `pnpm check`, `pnpm lint`, `pnpm test <files>`              |
-| JSDoc text, category, link       | `pnpm jsdocs --check`                                       |
-| JSDoc examples                   | `pnpm jsdocs --check`, `pnpm check`, `pnpm lint`, `pnpm test <src file>` |
+| Change type                    | Validation                                                               |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| Runtime source or test changes | `pnpm check`, `pnpm lint`, `pnpm test <files>`                           |
+| JSDoc text, category, link     | `pnpm jsdocs --check`                                                    |
+| JSDoc examples                 | `pnpm jsdocs --check`, `pnpm check`, `pnpm lint`, `pnpm test <src file>` |
 
 `pnpm test` runs vitest under qode with Qt offscreen, including the examples in `src`'s JSDoc. It exits when the run
 ends. Pass files to run only those. Report any commands that could not be run.
+
+`pnpm lint` also checks formatting with dprint, using Effect's configuration (`dprint.json`); `pnpm lint-fix` formats.
