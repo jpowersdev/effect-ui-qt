@@ -40,6 +40,7 @@ import {
   type TextInteractionFlag
 } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
+import * as Str from "effect/String"
 import type * as Qt from "../Qt.ts"
 import { text } from "./text.ts"
 
@@ -106,7 +107,7 @@ const icon = (node: { setIcon(icon: QIcon): void }, value: unknown) => {
 const iso = (date: QDate): string => date.toString("yyyy-MM-dd")
 
 const toDate = (value: string): QDate => {
-  const [y, m, d] = Arr.map(value.split("-"), (part) => Number(part))
+  const [y, m, d] = Arr.map(Str.split(value, "-"), (part) => Number(part))
   return new QDate(y ?? 2000, m ?? 1, d ?? 1)
 }
 

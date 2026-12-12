@@ -1,5 +1,5 @@
 import { Head, UiSchema } from "effect/ui"
-import { Schema } from "effect"
+import { Schema, String as Str, pipe } from "effect"
 import { Qt, QtCommand } from "../../src/index.ts"
 
 export const CounterModel = Schema.Struct({
@@ -28,7 +28,7 @@ export const Counter = Qt.component({
     ClickedIncrement: ($) => $.evolve({ count: (count) => count + 1 }),
     // Controlled: the Model keeps at most MAX_NAME characters, uppercased, and
     // the host puts the QLineEdit back to what the Model holds.
-    UpdatedName: ($, { value }) => $.evolve({ name: value.toUpperCase().slice(0, MAX_NAME) }),
+    UpdatedName: ($, { value }) => $.evolve({ name: pipe(value, Str.toUpperCase, Str.slice(0, MAX_NAME)) }),
     SubmittedName: ($) => $.evolve({ name: "" }),
     ClickedQuit: ($) => $.run(QtCommand.quit())
   },

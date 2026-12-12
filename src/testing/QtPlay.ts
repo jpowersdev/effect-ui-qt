@@ -72,6 +72,7 @@ import type * as View from "effect/ui/View"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import { observe } from "../internal/heard.ts"
 import * as Text from "../internal/text.ts"
@@ -238,7 +239,7 @@ const describe = (element: { readonly tag?: string | undefined }): string => `<$
 type Send = (element: TestHost.TestElement, event: string) => void
 
 const direct: Send = (element, event) => {
-  if (Object.hasOwn(element.handlers, event)) element.dispatch?.(event, element.handlers[event]!, {})
+  if (Rec.has(element.handlers, event)) element.dispatch?.(event, element.handlers[event]!, {})
 }
 
 /** Qt's focus, kept for the test tree. */
@@ -361,7 +362,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
           action.send(element, "change", { checked })
         } else if (element.tag === "action") {
           action.send(element, "triggered", { checked: false })
-        } else if (!Object.hasOwn(element.handlers, "clicked") && Object.hasOwn(element.handlers, "click")) {
+        } else if (!Rec.has(element.handlers, "clicked") && Rec.has(element.handlers, "click")) {
           action.send(element, "click", { x: 0, y: 0, button: "left", ctrl: false, shift: false, alt: false, meta: false })
         } else {
           action.send(element, "clicked", { checked: false })
@@ -392,7 +393,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
         const payload = keyPayload(key, details)
         let target: TestHost.TestElement | undefined
         for (let at = focus.get(); at !== undefined; at = at.parent) {
-          if (Object.hasOwn(at.handlers, "keydown")) {
+          if (Rec.has(at.handlers, "keydown")) {
             target = at
             break
           }

@@ -9,7 +9,13 @@
  */
 import * as Arr from "effect/Array"
 import * as Rec from "effect/Record"
+import * as Str from "effect/String"
 import type * as Qt from "../Qt.ts"
+
+/** A style's keys and values, set or not. */
+export const entries = (style: Qt.Style): Array<[string, unknown]> =>
+  // oxlint-disable-next-line effecttsgo/prefer-effect-record -- Qt.Style is an interface, so it has no index signature for effect/Record's types
+  Object.entries(style)
 
 // Yoga keys and the value that restores Yoga's default once a key is removed.
 // NodeGui parses lengths with `std::stof`, so "nan" is Yoga's "undefined".
@@ -64,9 +70,9 @@ const paddingKeys: ReadonlySet<string> = new Set([
 // Stylesheet keys whose numbers carry no unit.
 const unitless: ReadonlySet<string> = new Set(["fontWeight"])
 
-const yogaProperty = (key: string): string => `y${key[0]!.toUpperCase()}${key.slice(1)}`
+const yogaProperty = (key: string): string => `y${Str.capitalize(key)}`
 
-const kebab = (key: string): string => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+const kebab = (key: string): string => Str.toLowerCase(Str.replace(key, /[A-Z]/g, "-$&"))
 
 /** Left, top, right, bottom. */
 export type Margins = readonly [number, number, number, number]
@@ -101,7 +107,7 @@ export const compile = (
   let css = ""
   const yoga: Array<readonly [string, string]> = []
   const yogaKeys = new Set<string>()
-  for (const [key, value] of Object.entries(style ?? {})) {
+  for (const [key, value] of entries(style ?? {})) {
     if (value === undefined || key === "qss") continue
     if (key in yogaDefaults) {
       if (leaf && paddingKeys.has(key)) continue
@@ -201,8 +207,8 @@ const declaration = /(?:^|[;{\s])(-?[a-zA-Z][a-zA-Z-]*)\s*:/g
 /** The Yoga properties a stylesheet sets through NodeGui's `qproperty-y*` preprocessing. */
 export const prefixedProperties = (css: string): ReadonlySet<string> => {
   const found = new Set<string>()
-  for (const [, name] of css.matchAll(declaration)) {
-    const property = prefixed[name!] ?? (name!.startsWith("qproperty-y") ? name!.slice("qproperty-".length) : undefined)
+  for (const [, name] of Str.matchAll(css, declaration)) {
+    const property = prefixed[name!] ?? (Str.startsWith(name!, "qproperty-y") ? Str.slice(name!, "qproperty-".length) : undefined)
     if (property !== undefined && property in prefixedDefaults) found.add(property)
   }
   return found

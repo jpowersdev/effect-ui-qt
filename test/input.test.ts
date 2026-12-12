@@ -2,7 +2,7 @@
 import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QComboBox, QLabel, QLineEdit, QMenu, QPlainTextEdit } from "@nodegui/nodegui"
-import { Array as Arr, Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -20,7 +20,7 @@ describe("keyboard", () => {
       const Msg = UiSchema.TaggedEnum({ Edited: { value: Schema.String } })
       const Shouty = Qt.component({ name: "Shouty", model: Schema.String, message: Msg }).make({
         init: () => "",
-        update: { Edited: (_, { value }) => value.toUpperCase() },
+        update: { Edited: (_, { value }) => Str.toUpperCase(value) },
         view: (h, text) => h.view.children(h.textarea.value(text).on("input", ({ value }) => Msg.Edited({ value })))
       })
       const app = yield* QtTest.mount(Shouty, {})

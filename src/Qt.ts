@@ -14,6 +14,7 @@ import * as Renderer from "effect/ui/Renderer"
 import * as View from "effect/ui/View"
 import type * as NG from "@nodegui/nodegui"
 import * as Context from "effect/Context"
+import { entries as styleEntries } from "./internal/style.ts"
 
 // ---------------------------------------------------------------------------
 // Host service
@@ -796,7 +797,7 @@ export class VoidElement<
    */
   style(style: Style): this {
     const next: Mutable<Style> = { ...(this.elementProps as { style?: Style }).style }
-    for (const [key, value] of Object.entries(style)) {
+    for (const [key, value] of styleEntries(style)) {
       if (value === undefined) delete next[key as keyof Style]
       else (next as Record<string, unknown>)[key] = value
     }

@@ -27,6 +27,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Component from "effect/ui/Component"
 import { existsSync, watch as watchFiles } from "node:fs"
 import { stat } from "node:fs/promises"
@@ -163,9 +164,9 @@ export const watch = (
       const report = options?.onReload ?? log
       const pending = new Map<string, ReturnType<typeof setTimeout>>()
       const onChange = (file: string) => {
-        if (!Arr.some(extensions, (ext) => file.endsWith(ext))) return
+        if (!Arr.some(extensions, (ext) => Str.endsWith(file, ext))) return
         // Editors' and tools' temporary files (`.#Main.ts`, `.!123!Main.ts`).
-        if (basename(file).startsWith(".")) return
+        if (Str.startsWith(basename(file), ".")) return
         // Editors write a file in several steps: settle first.
         clearTimeout(pending.get(file))
         pending.set(

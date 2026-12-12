@@ -1,7 +1,7 @@
 // The Qt app: the shared logic, a desktop view, and what only a desktop has:
 // a menu bar with shortcuts, and a confirmation before clearing.
 import { Component, UiSchema } from "effect/ui"
-import { Array as Arr, Option } from "effect"
+import { Array as Arr, Option, String as Str } from "effect"
 import { Qt, QtCommand } from "../../../src/index.ts"
 import { FILTERS, filterLabel, summary, TasksLogic, TasksMessage, visible } from "../shared/Tasks.ts"
 
@@ -34,7 +34,7 @@ export const TasksQt = Qt.component(TasksLogic, { message: QtMessage }).make({
         h.input.style({ flex: 1, marginRight: 8 }).placeholder("What needs doing?").value(model.draft)
           .on("input", ({ value }) => TasksMessage.ChangedDraft({ value }))
           .on("enter", TasksMessage.AddedTask()),
-        h.button.enabled(model.draft.trim() !== "").on("clicked", TasksMessage.AddedTask()).children("Add")
+        h.button.enabled(Str.isNonEmpty(Str.trim(model.draft))).on("clicked", TasksMessage.AddedTask()).children("Add")
       ),
       h.view.style({ flexDirection: "row", marginTop: 12 }).children(
         Arr.map(FILTERS, (filter) =>

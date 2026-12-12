@@ -1,5 +1,5 @@
 import { Component, Head, UiSchema } from "effect/ui"
-import { Array as Arr, Option, Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 // -- a child with its own state, kept while its tab is hidden ----------------
@@ -98,7 +98,7 @@ export const Showcase = Qt.component({
   update: {
     UpdatedDraft: ($, { value }) => $.evolve({ draft: value }),
     AddedItem: ($) => {
-      const item = $.model.draft.trim()
+      const item = Str.trim($.model.draft)
       if (item === "") return $.model
       return $.evolve({ draft: "", items: (items) => [...items, item], saved: false })
     },
@@ -152,7 +152,7 @@ export const Showcase = Qt.component({
             .value(model.draft)
             .on("input", ({ value }) => M.UpdatedDraft({ value }))
             .on("enter", M.AddedItem()),
-          h.button.enabled(model.draft.trim() !== "").on("clicked", M.AddedItem()).children("Add")
+          h.button.enabled(Str.isNonEmpty(Str.trim(model.draft))).on("clicked", M.AddedItem()).children("Add")
         ),
         h.scrollView.ref(listRef).style({ flex: 1, marginTop: 8, minHeight: 90, padding: 6 }).children(
           Arr.map(model.items, (item, i) => h.text.key(`${i}:${item}`).style({ paddingVertical: 3 }).children(`${i + 1}. ${item}`))
