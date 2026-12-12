@@ -1,5 +1,13 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.11
+
+### Patch Changes
+
+- [#35](https://github.com/jpowersdev/effect-ui-qt/pull/35) [`f807db4`](https://github.com/jpowersdev/effect-ui-qt/commit/f807db490cb09c1e456ea0406084ff93576246fa) Thanks [@jpowersdev](https://github.com/jpowersdev)! - `QtCommand.scrollTo` and `QtCommand.scrollBy` take finite positions only (`Schema.Finite` in place of `Schema.Number`), since a scrollbar can't go to `NaN` or `Infinity`. The examples and docs use `Schema.Finite` for their numbers too.
+
+- [#35](https://github.com/jpowersdev/effect-ui-qt/pull/35) [`a11ee3d`](https://github.com/jpowersdev/effect-ui-qt/commit/a11ee3ded9324e7c674851d56c888c109b979c21) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Stop exporting `internal/` modules. The package's `./*` export also matched `@jpowersdev/effect-ui-qt/internal/...`, so its internal modules could be imported as if they were public API. They no longer resolve.
+
 ## 0.1.10
 
 ### Patch Changes
