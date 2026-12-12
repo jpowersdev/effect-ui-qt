@@ -17,7 +17,7 @@ const icon = fileURLToPath(new URL("../../assets/icon.svg", import.meta.url))
 
 export const NotesModel = Schema.Struct({
   notes: Schema.Array(Note),
-  selected: Schema.Number,
+  selected: Schema.Finite,
   path: Schema.String,
   dirty: Schema.Boolean,
   about: Schema.Boolean,
@@ -45,7 +45,7 @@ export const NotesMessage = UiSchema.TaggedEnum({
   AddedNote: {},
   DeletedNote: {},
   DuplicatedNote: {},
-  SelectedNote: { index: Schema.Number },
+  SelectedNote: { index: Schema.Finite },
   EditedTitle: { value: Schema.String },
   EditedBody: { value: Schema.String },
   OpenedAbout: {},

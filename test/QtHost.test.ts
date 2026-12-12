@@ -163,8 +163,8 @@ describe("QtHost on real widgets", () => {
 
   it.effect("lays out a nested hidden subtree again when it's shown", () =>
     Effect.gen(function*() {
-      const Msg = UiSchema.TaggedEnum({ Shown: { outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Number } })
-      const Model = Schema.Struct({ outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Number })
+      const Msg = UiSchema.TaggedEnum({ Shown: { outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Finite } })
+      const Model = Schema.Struct({ outer: Schema.Boolean, inner: Schema.Boolean, rows: Schema.Finite })
       const Panel = Qt.component({ name: "Panel", model: Model, message: Msg }).make({
         init: () => ({ outer: true, inner: true, rows: 1 }),
         update: { Shown: (_, shown) => ({ outer: shown.outer, inner: shown.inner, rows: shown.rows }) },
@@ -206,7 +206,7 @@ describe("QtHost on real widgets", () => {
 
   it.effect("gives back a removed border's room, and keeps a border the next style has", () =>
     Effect.gen(function*() {
-      const Msg = UiSchema.TaggedEnum({ Styled: { step: Schema.Number } })
+      const Msg = UiSchema.TaggedEnum({ Styled: { step: Schema.Finite } })
       const styles: ReadonlyArray<Qt.Style> = [
         { borderWidth: 10, borderStyle: "solid", borderColor: "red", borderRadius: 12 },
         { borderWidth: 4, borderStyle: "solid", borderColor: "blue", borderRadius: 12 },
@@ -214,7 +214,7 @@ describe("QtHost on real widgets", () => {
         { qss: "border-top: 6px solid red; padding: 7px;" },
         {}
       ]
-      const Box = Qt.component({ name: "Box", model: Schema.Number, message: Msg }).make({
+      const Box = Qt.component({ name: "Box", model: Schema.Finite, message: Msg }).make({
         init: () => 0,
         update: { Styled: (_, { step }) => step },
         view: (h, step) =>

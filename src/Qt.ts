@@ -1463,7 +1463,7 @@ export const vocabulary: View.Vocabulary<Elements> = {
  *
  * const Counter = Qt.component({
  *   name: "Counter",
- *   model: Schema.Struct({ count: Schema.Number }),
+ *   model: Schema.Struct({ count: Schema.Finite }),
  *   message: Msg
  * }).make({
  *   init: () => ({ count: 0 }),

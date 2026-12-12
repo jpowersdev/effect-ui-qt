@@ -334,7 +334,7 @@ export const makeHostRecorder = (
  *
  * const Msg = UiSchema.TaggedEnum({ RequestedClear: {}, Cleared: {} })
  *
- * const Notes = Qt.component({ name: "Notes", model: Schema.Number, message: Msg }).make({
+ * const Notes = Qt.component({ name: "Notes", model: Schema.Finite, message: Msg }).make({
  *   init: () => 3,
  *   update: {
  *     RequestedClear: ($) =>

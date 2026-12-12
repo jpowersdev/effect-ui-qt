@@ -8,14 +8,14 @@ export type Filter = typeof Filter.Type
 
 export const FILTERS: ReadonlyArray<Filter> = ["all", "active", "done"]
 
-export const Task = Schema.Struct({ id: Schema.Number, title: Schema.String, done: Schema.Boolean })
+export const Task = Schema.Struct({ id: Schema.Finite, title: Schema.String, done: Schema.Boolean })
 export type Task = typeof Task.Type
 
 export const TasksModel = Schema.Struct({
   tasks: Schema.Array(Task),
   draft: Schema.String,
   filter: Filter,
-  nextId: Schema.Number
+  nextId: Schema.Finite
 })
 export type TasksModel = typeof TasksModel.Type
 
@@ -24,8 +24,8 @@ export type TasksModel = typeof TasksModel.Type
 export const TasksMessage = UiSchema.TaggedEnum({
   ChangedDraft: { value: Schema.String },
   AddedTask: {},
-  ToggledTask: { id: Schema.Number },
-  RemovedTask: { id: Schema.Number },
+  ToggledTask: { id: Schema.Finite },
+  RemovedTask: { id: Schema.Finite },
   ChoseFilter: { filter: Filter },
   ClearedDone: {}
 })

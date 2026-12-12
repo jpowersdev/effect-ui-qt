@@ -3,7 +3,7 @@ import { Schema } from "effect"
 import { Qt, QtCommand } from "../../src/index.ts"
 
 export const CounterModel = Schema.Struct({
-  count: Schema.Number,
+  count: Schema.Finite,
   name: Schema.String
 })
 

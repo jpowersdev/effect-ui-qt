@@ -51,11 +51,11 @@ describe("Query on real widgets", () => {
 
 const IssueRoute = Route.union({
   Issues: Route.make("/"),
-  Issue: Route.make("/issues/:id", { params: { id: Schema.Number } })
+  Issue: Route.make("/issues/:id", { params: { id: Schema.Finite } })
 })
 const IssueNavigation = Router.navigable(IssueRoute)
 
-const ListMessage = UiSchema.TaggedEnum({ Opened: { id: Schema.Number } })
+const ListMessage = UiSchema.TaggedEnum({ Opened: { id: Schema.Finite } })
 
 const IssueList = Qt.component({ name: "IssueList", model: Schema.Null, message: ListMessage }).make({
   init: () => null,
@@ -71,7 +71,7 @@ const IssueList = Qt.component({ name: "IssueList", model: Schema.Null, message:
 
 const IssuePage = Qt.component({
   name: "IssuePage",
-  props: Schema.Struct({ id: Schema.Number }),
+  props: Schema.Struct({ id: Schema.Finite }),
   model: Schema.Null,
   message: Schema.Never
 }).make({

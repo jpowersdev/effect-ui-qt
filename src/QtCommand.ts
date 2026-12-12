@@ -34,7 +34,7 @@ export interface Found {
   readonly found: boolean
 }
 
-const ScrollPositionSchema = Schema.Union([Schema.Number, Schema.Struct({ x: Schema.Number, y: Schema.Number })])
+const ScrollPositionSchema = Schema.Union([Schema.Finite, Schema.Struct({ x: Schema.Finite, y: Schema.Finite })])
 
 const ClipboardModeSchema = Schema.Literals(["clipboard", "selection"])
 
