@@ -22,9 +22,9 @@ Technologies Inc). Keep it close to Effect's: change only what this package need
 
 | Change type                      | Validation                                                  |
 | -------------------------------- | ----------------------------------------------------------- |
-| Runtime source or test changes   | `pnpm check`, `pnpm test <files>`                           |
+| Runtime source or test changes   | `pnpm check`, `pnpm lint`, `pnpm test <files>`              |
 | JSDoc text, category, link       | `pnpm jsdocs --check`                                       |
-| JSDoc examples                   | `pnpm jsdocs --check`, `pnpm check`, `pnpm test <src file>` |
+| JSDoc examples                   | `pnpm jsdocs --check`, `pnpm check`, `pnpm lint`, `pnpm test <src file>` |
 
 `pnpm test` runs vitest under qode with Qt offscreen, including the examples in `src`'s JSDoc. It exits when the run
 ends. Pass files to run only those. Report any commands that could not be run.

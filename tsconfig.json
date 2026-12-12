@@ -15,7 +15,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "examples", "scripts", "test", "vitest.config.ts"],
+  "include": ["src", "examples", "scripts", "test", "vitest.config.ts", "oxlint.config.ts"],
   // These apps have their own dependencies and tsconfig. scripts/jsdocs is
   // Effect's checker, kept as Effect wrote it.
   "exclude": ["examples/tasks/expo", "examples/desktop", "scripts/jsdocs"]

@@ -36,6 +36,10 @@ jobs:
       - name: Typecheck
         run: nix develop --command pnpm check
 
+      # oxlint, with every rule of the Effect language service (oxlint.config.ts).
+      - name: Lint
+        run: nix develop --command pnpm lint
+
       # Effect's JSDoc checker: every public export follows the guidance in
       # .agents/skills/jsdocs.
       - name: Check JSDoc
