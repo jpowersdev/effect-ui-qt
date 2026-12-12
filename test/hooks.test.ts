@@ -1,7 +1,7 @@
 // The optional Renderer.Host hooks: hot, removeChildren, unmounting.
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
-import { Array as Arr, Effect, Formatter, type Scope } from "effect"
+import { Array as Arr, Deferred, Effect, Formatter, type Scope } from "effect"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"
@@ -76,43 +76,42 @@ describe("hot", () => {
       assert.strictEqual(label(app), "before 0", "the running code is kept")
     }))
 
-  it.effect("watches a directory and reloads what changes", () =>
+  // Real time: the watcher hears the file system, and debounces.
+  it.live("watches a directory and reloads what changes", () =>
     Effect.gen(function*() {
       const url = writeFixture(fixture("before"))
       const app = yield* mountHot(url)
-      let resolve!: (outcome: QtHot.Outcome) => void
-      const reloaded = new Promise<QtHot.Outcome>((r) => resolve = r)
-      yield* QtHot.watch([dir], { onReload: (_file, outcome) => resolve(outcome) })
-      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 50)))
+      const reloaded = yield* Deferred.make<QtHot.Outcome>()
+      yield* QtHot.watch([dir], { onReload: (_file, outcome) => Deferred.doneUnsafe(reloaded, Effect.succeed(outcome)) })
+      yield* Effect.sleep("50 millis")
       writeFileSync(url, fixture("watched"))
-      assert.strictEqual(yield* Effect.promise(() => reloaded), "swapped")
+      assert.strictEqual(yield* Deferred.await(reloaded), "swapped")
       yield* app.settle
       assert.strictEqual(label(app), "watched 0")
     }))
 
-  it.effect("ignores temporary files and files gone before the reload", () =>
+  it.live("ignores temporary files and files gone before the reload", () =>
     Effect.gen(function*() {
       const url = writeFixture(fixture("before"))
       yield* mountHot(url)
       const heard: Array<string> = []
-      let resolve!: () => void
-      const reloaded = new Promise<void>((r) => resolve = r)
+      const reloaded = yield* Deferred.make<void>()
       yield* QtHot.watch([dir], {
         onReload: (file) => {
           heard.push(file)
-          if (file === fileURLToPath(url)) resolve()
+          if (file === fileURLToPath(url)) Deferred.doneUnsafe(reloaded, Effect.void)
         }
       })
-      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 50)))
+      yield* Effect.sleep("50 millis")
       // A tool's temporary copy, and a file deleted before the watcher settles.
       writeFileSync(new URL(".!123!Hot.ts", dir), fixture("temporary"))
       const gone = new URL(`Gone${++fixtures}.ts`, dir)
       writeFileSync(gone, fixture("gone"))
       rmSync(gone)
       writeFileSync(url, fixture("watched"))
-      yield* Effect.promise(() => reloaded)
+      yield* Deferred.await(reloaded)
       // Past the debounce of anything else that changed.
-      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 150)))
+      yield* Effect.sleep("150 millis")
       assert.deepStrictEqual(heard, [fileURLToPath(url)])
     }))
 })
@@ -171,13 +170,13 @@ describe("removeChildren and unmounting", () => {
       assert.deepStrictEqual(heard, ["clicked"])
     }))
 
-  it.effect("holds the container's last frame while a mount closes", () =>
+  it.live("holds the container's last frame while a mount closes", () =>
     Effect.gen(function*() {
       const host = QtHost.makeHost()
       const root = new QWidget()
       host.unmounting!(root, [])
       assert.isFalse(root.updatesEnabled(), "painting paused")
-      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 10)))
+      yield* Effect.sleep("10 millis")
       assert.isTrue(root.updatesEnabled(), "painting resumes once the teardown is done")
     }))
 })

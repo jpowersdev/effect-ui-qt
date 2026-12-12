@@ -222,6 +222,8 @@ const simulated = (step: string, widget: QWidget): Simulating => {
 // over the run loop, as a test runner's worker does.
 const turn = Effect.andThen(
   Effect.sync(() => QApplication.instance().processEvents()),
+  // A real wait, whatever Clock the test provides: a TestClock would never end an Effect.sleep.
+  // oxlint-disable-next-line effecttsgo/global-timers, effecttsgo/new-promise -- see above
   Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 15)))
 )
 

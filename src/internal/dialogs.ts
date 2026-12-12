@@ -42,6 +42,7 @@ export const fileDialog = (
   signal: AbortSignal,
   onDialog?: OnDialog
 ): Promise<ReadonlyArray<string>> =>
+  // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
   new Promise((resolve) => {
     const dialog = new QFileDialog(parent, options.title ?? "", options.directory ?? "", options.filter ?? "")
     dialog.setFileMode(fileModes[options.mode])
@@ -57,6 +58,7 @@ export const fileDialog = (
       open.delete(dialog)
       signal.removeEventListener("abort", abort)
       resolve(paths)
+      // oxlint-disable-next-line effecttsgo/global-timers -- deletes the dialog once Qt has finished delivering its signal, outside any fiber
       setTimeout(() => dialog.delete(), 0)
     }
     const abort = () => {
@@ -78,6 +80,7 @@ export const messageBox = (
   signal: AbortSignal,
   onDialog?: OnDialog
 ): Promise<number | undefined> =>
+  // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
   new Promise((resolve) => {
     const box = new QMessageBox(parent)
     box.setText(options.text)
@@ -93,6 +96,7 @@ export const messageBox = (
       open.delete(box)
       signal.removeEventListener("abort", abort)
       resolve(choice)
+      // oxlint-disable-next-line effecttsgo/global-timers -- deletes the box once Qt has finished delivering its signal, outside any fiber
       setTimeout(() => box.delete(), 0)
     }
     const abort = () => {

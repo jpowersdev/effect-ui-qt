@@ -119,6 +119,7 @@ let generation = 0
  * @category hot reloading
  * @since 0.1.0
  */
+// oxlint-disable-next-line effecttsgo/async-function -- a public Promise API, called by hand or from a file watcher, outside any fiber
 export const reload = async (file: string | URL): Promise<Outcome> => {
   const url = typeof file === "string" ? pathToFileURL(file).href : file.href
   const swap = (globalThis as unknown as Record<symbol, Swap | undefined>)[swapKey]
@@ -159,7 +160,7 @@ export const watch = (
   options?: Options
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.promise(async () => {
+    Effect.gen(function*() {
       const extensions = options?.extensions ?? defaultExtensions
       const report = options?.onReload ?? log
       const pending = new Map<string, ReturnType<typeof setTimeout>>()
@@ -171,6 +172,7 @@ export const watch = (
         clearTimeout(pending.get(file))
         pending.set(
           file,
+          // oxlint-disable-next-line effecttsgo/global-timers -- a debounce in a file watcher's callback, outside any fiber
           setTimeout(() => {
             pending.delete(file)
             // Renamed or deleted since, as a temporary file is.
@@ -182,14 +184,16 @@ export const watch = (
           }, 50)
         )
       }
-      const watchers = await Promise.all(paths.map(async (path) => {
+      const watchers = yield* Effect.forEach(paths, (path) => {
         const target = typeof path === "string" ? path : fileURLToPath(path)
-        const directory = (await stat(target)).isDirectory()
-        return watchFiles(target, { recursive: directory }, (_event, name) => {
-          if (directory && name === null) return
-          onChange(directory ? join(target, name!) : target)
+        return Effect.map(Effect.promise(() => stat(target)), (stats) => {
+          const directory = stats.isDirectory()
+          return watchFiles(target, { recursive: directory }, (_event, name) => {
+            if (directory && name === null) return
+            onChange(directory ? join(target, name!) : target)
+          })
         })
-      }))
+      }, { concurrency: "unbounded" })
       return { watchers, pending }
     }),
     ({ pending, watchers }) =>

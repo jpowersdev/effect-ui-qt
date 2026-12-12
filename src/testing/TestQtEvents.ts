@@ -277,10 +277,12 @@ export const makeHostRecorder = (
     answerMessageBox: (button) => {
       boxAnswers.push(button)
     },
+    // oxlint-disable-next-line effecttsgo/async-function -- Qt.Host's dialogs return a Promise
     fileDialog: async (options) => {
       actions.push({ _tag: "FileDialog", options })
       return fileAnswers.shift() ?? []
     },
+    // oxlint-disable-next-line effecttsgo/async-function -- Qt.Host's dialogs return a Promise
     messageBox: async (options) => {
       actions.push({ _tag: "MessageBox", options })
       return boxAnswers.shift()
