@@ -63,7 +63,6 @@ const M = GalleryMessage
 
 const label = (h: Qt.H<any>, text: string) => h.text.style({ width: 80 }).children(text)
 
-// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Gallery = Qt.component({ name: "Gallery", model: GalleryModel, message: GalleryMessage }).make({
   init: () => ({
     tab: 0,

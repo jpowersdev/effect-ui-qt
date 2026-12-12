@@ -9,7 +9,6 @@ import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 const TallyMessage = UiSchema.TaggedEnum({ Clicked: {} })
 
-// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Tally = Qt.component({
   name: "Tally",
   props: Schema.Struct({ label: Schema.String }),
@@ -73,7 +72,6 @@ export const listRef = Qt.ref("list", "scrollView")
 const section = (h: Qt.H<any>, title: string) =>
   h.text.style({ fontWeight: "bold", marginTop: 12, marginBottom: 4 }).children(title)
 
-// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Showcase = Qt.component({
   name: "Showcase",
   model: ShowcaseModel,
