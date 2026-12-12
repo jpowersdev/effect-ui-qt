@@ -87,7 +87,7 @@ export const TestQtEvents: Context.Service<TestQtEvents, TestQtEvents> = Context
  * @category constructors
  * @since 0.1.0
  */
-export const keyPayload = (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">> | undefined): Qt.KeyPayload => ({
+export const keyPayload = (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">>): Qt.KeyPayload => ({
   key,
   text: details?.text ?? (key.length === 1 ? key : ""),
   ctrl: details?.ctrl ?? false,

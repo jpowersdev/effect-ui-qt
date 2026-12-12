@@ -405,7 +405,7 @@ const first = (paths: ReadonlyArray<string>): Option.Option<string> => Option.fr
  */
 export const openFile = <Msg>(
   f: (path: Option.Option<string>) => Msg,
-  options?: FileDialogOptions | undefined
+  options?: FileDialogOptions
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "open" } }), (paths) => f(first(paths)))
 
@@ -420,7 +420,7 @@ export const openFile = <Msg>(
  */
 export const openFiles = <Msg>(
   f: (paths: ReadonlyArray<string>) => Msg,
-  options?: FileDialogOptions | undefined
+  options?: FileDialogOptions
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "openMany" } }), f)
 
@@ -440,7 +440,7 @@ export const openFiles = <Msg>(
  */
 export const saveFile = <Msg>(
   f: (path: Option.Option<string>) => Msg,
-  options?: FileDialogOptions & { readonly defaultSuffix?: string | undefined } | undefined
+  options?: FileDialogOptions & { readonly defaultSuffix?: string | undefined }
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "save" } }), (paths) => f(first(paths)))
 
@@ -455,7 +455,7 @@ export const saveFile = <Msg>(
  */
 export const chooseDirectory = <Msg>(
   f: (path: Option.Option<string>) => Msg,
-  options?: FileDialogOptions | undefined
+  options?: FileDialogOptions
 ): Command.Mapped<Command.Issued<ReadonlyArray<string>, never, ReadonlyArray<string>, "Effect">, Msg> =>
   Command.map(FileDialog.make({ options: { ...options, mode: "directory" } }), (paths) => f(first(paths)))
 

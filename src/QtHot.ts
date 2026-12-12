@@ -153,7 +153,7 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
  */
 export const watch = (
   paths: ReadonlyArray<string | URL>,
-  options?: Options | undefined
+  options?: Options
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.promise(async () => {
@@ -217,5 +217,5 @@ export const watch = (
  * @category layers
  * @since 0.1.0
  */
-export const layer = (paths: ReadonlyArray<string | URL>, options?: Options | undefined): Layer.Layer<never> =>
+export const layer = (paths: ReadonlyArray<string | URL>, options?: Options): Layer.Layer<never> =>
   Layer.effectDiscard(watch(paths, options))

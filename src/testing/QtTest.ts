@@ -275,7 +275,7 @@ const MatchExactlyRecursive = 64
 export const mount = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtHost.QtRoot<V>,
   props: Component.PropsInput<Props, never, RP>,
-  options?: TestOptions | undefined
+  options?: TestOptions
 ): Effect.Effect<MountedApp<Model, Msg, Props>, never, Exclude<R | RP, Qt.Host> | Scope.Scope> =>
   Effect.gen(function*() {
     const titles: Array<string> = []
