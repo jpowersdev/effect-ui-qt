@@ -2,7 +2,7 @@
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
 import { Command, Head, UiSchema } from "effect/ui"
-import { Array as Arr, Data, Effect, Option, Schema, String as Str } from "effect"
+import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { readFile, writeFile } from "node:fs/promises"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
@@ -59,9 +59,11 @@ const M = NotesMessage
 // -- file Commands: the body reports success or failure as a message --------
 
 // The file system refused a read or a write; `message` says why.
-class FileError extends Data.TaggedError("FileError")<{ readonly message: string }> {}
+class FileError
+  extends Schema.TaggedError<FileError, { readonly brand: unique symbol }>()("FileError", { message: Schema.String })
+{}
 
-const fileError = (cause: unknown) => new FileError({ message: String(cause) })
+const fileError = (cause: unknown) => FileError.make({ message: String(cause) })
 
 export const ReadNotes = Command.make(
   "Notes.read",
@@ -124,6 +126,7 @@ const edit = (model: NotesModel, f: (note: Note) => Note): Partial<NotesModel> =
   dirty: true
 })
 
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Notes = Qt.component({
   name: "Notes",
   model: NotesModel,

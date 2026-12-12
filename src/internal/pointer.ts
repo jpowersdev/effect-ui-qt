@@ -60,6 +60,7 @@ const after = { afterDefault: true }
 const wired = new WeakMap<QWidget, Set<string>>()
 
 /** Starts listening for pointer event `name` on `node`. Idempotent. */
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- an internal helper, always called with all its arguments
 export const wire = (node: QWidget, name: string, fire: Fire): void => {
   let names = wired.get(node)
   if (names === undefined) wired.set(node, names = new Set())
