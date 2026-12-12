@@ -597,7 +597,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     layout?.update()
     layout?.activate()
     for (const child of children.get(node) ?? []) {
-      if (child instanceof QWidget && !kindOf(child)?.overlay && !hidden.has(child)) relayout(child)
+      if (child instanceof QWidget && kindOf(child)?.overlay !== true && !hidden.has(child)) relayout(child)
     }
   }
 
@@ -606,7 +606,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   const nextWidget = (list: ReadonlyArray<HostNode>, from: number): QWidget | undefined => {
     for (let i = from; i < list.length; i++) {
       const node = list[i]
-      if (node instanceof QWidget && !kindOf(node)?.overlay) return node
+      if (node instanceof QWidget && kindOf(node)?.overlay !== true) return node
     }
     return undefined
   }
@@ -626,7 +626,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       return
     }
     if (!isObj(node)) return
-    if (kindOf(node)?.overlay) {
+    if (kindOf(node)?.overlay === true) {
       // Shown, hidden or attached again at commit.
       return
     }
@@ -816,7 +816,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       const node = kind.create(props, ctx) as Obj
       tags.set(node, tag)
       kind.wire?.(node, ctx)
-      if (kind.focusable && node instanceof QWidget) wireFocus(node)
+      if (kind.focusable === true && node instanceof QWidget) wireFocus(node)
       if (node instanceof QMainWindow) wireWindow(node)
       if (node instanceof QScrollArea) {
         scrollAreas.add(node)
@@ -828,7 +828,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         }, { afterDefault: true })
       }
       if (node instanceof QGroupBox) applyStyle(node)
-      if (kind.overlay) overlays.add(node)
+      if (kind.overlay === true) overlays.add(node)
       options?.onCreate?.(node, tag)
       return node
     },
@@ -914,7 +914,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
           case "visible":
             styledOf(node).visible = value !== false
             applyStyle(node)
-            if (!kind?.overlay) node.setVisible(value !== false && parents.get(node) instanceof QWidget)
+            if (kind?.overlay !== true) node.setVisible(value !== false && parents.get(node) instanceof QWidget)
             return
           case "focused":
             pendingFocus.set(node, Boolean(value))
@@ -946,7 +946,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         return
       }
       const kind = kindOf(node)
-      if (kind?.overlay) {
+      if (kind?.overlay === true) {
         // Not laid out in `parent`: settled at commit. A context menu belongs
         // to its parent's right-click.
         if (tags.get(node) === "contextMenu") {
@@ -979,7 +979,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         parents.delete(node)
         if (!isObj(node)) continue
         removed.add(node)
-        if (!(node instanceof QWidget) || kindOf(node)?.overlay) continue
+        if (!(node instanceof QWidget) || kindOf(node)?.overlay === true) continue
         layout?.removeWidget(node)
         node.hide()
         node.setParent(null as never)
@@ -1255,7 +1255,7 @@ export const windowServices = (
     done()
   })
   window.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
-    if (!listeners.get("keypress")?.size) return
+    if ((listeners.get("keypress")?.size ?? 0) === 0) return
     const key = new QKeyEvent(native)
     const payload = QtKeyboard.payload(key.key(), key.modifiers(), key.text(), key.isAutoRepeat(), false)
     if (offer("keypress", payload)) {
