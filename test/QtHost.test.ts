@@ -1,5 +1,5 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
-import { UiSchema } from "effect/ui"
+import { UiSchema, type View } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
@@ -130,7 +130,8 @@ describe("QtHost on real widgets", () => {
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Showcase, {}, { width: 760, height: 520 })
       yield* app.click("Subscribe to updates")
-      assert.isTrue(yield* app.requestClose(), "stayed open")
+      const refused = yield* app.requestClose()
+      assert.isTrue(refused, "stayed open")
       assert.isTrue(app.window.isVisible())
       assert.include(labelText(app.find("#warning")), "Unsaved changes")
     }))
@@ -376,7 +377,7 @@ describe("closing a mount's scope", () => {
 // widget the update removes must outlive that delivery.
 describe("removing a widget from its own event", () => {
   const Msg = UiSchema.TaggedEnum({ Pressed: {} })
-  const flips = (view: (h: Qt.H<typeof Msg.Type>, pressed: boolean) => any) =>
+  const flips = (view: (h: Qt.H<typeof Msg.Type>, pressed: boolean) => View.Content<typeof Msg.Type>) =>
     Qt.component({ name: "Flips", model: Schema.Boolean, message: Msg }).make({
       init: () => false,
       update: { Pressed: () => true },

@@ -2,7 +2,7 @@
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
 import { Command, Head, UiSchema } from "effect/ui"
-import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
+import { Array as Arr, Data, Effect, Option, Schema, String as Str } from "effect"
 import { readFile, writeFile } from "node:fs/promises"
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -56,15 +56,20 @@ const M = NotesMessage
 
 // -- file Commands: the body reports success or failure as a message --------
 
+// The file system refused a read or a write; `message` says why.
+class FileError extends Data.TaggedError("FileError")<{ readonly message: string }> {}
+
+const fileError = (cause: unknown) => new FileError({ message: String(cause) })
+
 export const ReadNotes = Command.make(
   "Notes.read",
   { args: { path: Schema.String } },
   ({ path }) =>
-    Effect.tryPromise({ try: () => readFile(path, "utf8"), catch: (cause) => cause }).pipe(
+    Effect.tryPromise({ try: () => readFile(path, "utf8"), catch: fileError }).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(NotesFile))),
       Effect.match({
         onSuccess: ({ notes }) => M.Loaded({ path, notes }),
-        onFailure: (error) => M.Failed({ error: `Couldn't open ${basename(path)}: ${String(error)}` })
+        onFailure: (error) => M.Failed({ error: `Couldn't open ${basename(path)}: ${error.message}` })
       })
     )
 )
@@ -74,10 +79,10 @@ export const WriteNotes = Command.make(
   { args: { path: Schema.String, notes: Schema.Array(Note) } },
   ({ notes, path }) =>
     Schema.encodeEffect(Schema.fromJsonString(NotesFile, { space: 2 }))({ notes }).pipe(
-      Effect.flatMap((file) => Effect.tryPromise({ try: () => writeFile(path, file + "\n"), catch: (cause) => cause })),
+      Effect.flatMap((file) => Effect.tryPromise({ try: () => writeFile(path, file + "\n"), catch: fileError })),
       Effect.match({
         onSuccess: () => M.Saved({ path }),
-        onFailure: (error) => M.Failed({ error: `Couldn't save ${basename(path)}: ${String(error)}` })
+        onFailure: (error) => M.Failed({ error: `Couldn't save ${basename(path)}: ${error.message}` })
       })
     )
 )

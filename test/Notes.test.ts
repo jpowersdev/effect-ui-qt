@@ -28,7 +28,7 @@ describe("Notes on TestHost", () => {
       host.answerFileDialog([path])
       yield* play.trigger("Save")
       yield* play.expect(Locator.text("2 notes · Saved saved.json")).toExist()
-      const saved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(NotesFile))(readFileSync(path, "utf8"))
+      const saved = yield* Schema.decodeEffect(Schema.fromJsonString(NotesFile))(readFileSync(path, "utf8"))
       assert.deepStrictEqual(Arr.map(saved.notes, (n) => n.title), ["Welcome", "Groceries"])
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "FileDialog" && a.options.mode === "save"))
     }).pipe(Effect.provide(layer)))
@@ -116,7 +116,8 @@ describe("Notes on real widgets", () => {
       assert.isTrue(about!.isVisible())
       assert.strictEqual(about!.windowTitle(), "About Notes")
       // Its close button asks the app, which removes it.
-      assert.isTrue(yield* app.requestClose(about!), "the app handled the close")
+      const handled = yield* app.requestClose(about!)
+      assert.isTrue(handled, "the app handled the close")
       assert.strictEqual(app.windows().length, 0)
       yield* app.trigger("About Notes")
       yield* app.click("OK")
