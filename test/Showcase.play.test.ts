@@ -1,7 +1,7 @@
 // Logic tests on `effect/ui`'s TestHost: no Qt widgets involved.
 import { describe, it } from "@effect/vitest"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Array as Arr, Effect, Layer } from "effect"
+import { Array as Arr, Effect, Formatter, Layer } from "effect"
 import { Showcase, SIZES } from "../examples/showcase/Showcase.ts"
 import { QtPlay, TestQtEvents } from "../src/testing/index.ts"
 
@@ -29,7 +29,7 @@ describe("Showcase on TestHost", () => {
       yield* play.expect(Locator.text("75", { exact: true })).toExist()
       const model = play.root.model()!
       if (model.size !== 2 || SIZES[model.size] !== "Large" || model.volume !== 75 || !model.subscribed) {
-        throw new Error(`unexpected model ${JSON.stringify(model)}`)
+        throw new Error(`unexpected model ${Formatter.formatJson(model)}`)
       }
     }).pipe(Effect.provide(layer)))
 
