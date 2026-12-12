@@ -9,11 +9,11 @@
  * @stability experimental
  * @since 0.1.0
  */
+import type * as NG from "@nodegui/nodegui"
+import * as Context from "effect/Context"
 import * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
 import * as View from "effect/ui/View"
-import type * as NG from "@nodegui/nodegui"
-import * as Context from "effect/Context"
 import { entries as styleEntries } from "./internal/style.ts"
 
 // ---------------------------------------------------------------------------
@@ -848,7 +848,16 @@ export class VoidElement<
    *
    * @since 0.1.0
    */
-  value<N extends NG.QLineEdit | NG.QPlainTextEdit | NG.QSlider | NG.QSpinBox | NG.QDoubleSpinBox | NG.QProgressBar | NG.QDateEdit>(
+  value<
+    N extends
+      | NG.QLineEdit
+      | NG.QPlainTextEdit
+      | NG.QSlider
+      | NG.QSpinBox
+      | NG.QDoubleSpinBox
+      | NG.QProgressBar
+      | NG.QDateEdit
+  >(
     this: VoidElement<Msg, R, E, N, Tag>,
     value: N extends NG.QLineEdit | NG.QPlainTextEdit | NG.QDateEdit ? string : number
   ): this {
@@ -940,7 +949,10 @@ export class VoidElement<
    *
    * @since 0.1.0
    */
-  step<N extends NG.QSlider | NG.QSpinBox | NG.QDoubleSpinBox>(this: VoidElement<Msg, R, E, N, Tag>, step: number): this {
+  step<N extends NG.QSlider | NG.QSpinBox | NG.QDoubleSpinBox>(
+    this: VoidElement<Msg, R, E, N, Tag>,
+    step: number
+  ): this {
     return this.prop("singleStep", step) as any
   }
 

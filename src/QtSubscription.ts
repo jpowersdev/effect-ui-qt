@@ -13,12 +13,12 @@
  * @stability experimental
  * @since 0.1.0
  */
-import * as Subscription from "effect/ui/Subscription"
-import type * as View from "effect/ui/View"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Option from "effect/Option"
+import * as Subscription from "effect/ui/Subscription"
+import type * as View from "effect/ui/View"
 import { hear } from "./internal/heard.ts"
 import type * as Qt from "./Qt.ts"
 
@@ -284,8 +284,7 @@ export const shortcuts = <const Rows extends ReadonlyArray<Shortcut<unknown>>>(
             } catch (error) {
               fail(Cause.die(error))
             }
-          }))
-      )
+          })))
       return () => {
         for (const off of offs) off()
       }

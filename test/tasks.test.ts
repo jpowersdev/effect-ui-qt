@@ -1,8 +1,8 @@
 // The cross-host task list: its shared logic alone, then the Qt app.
-import { Locator, Story, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QScrollArea } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Layer, Option } from "effect"
+import { Locator, Story, TestHost } from "effect/ui/testing"
 import { TasksQt } from "../examples/tasks/qt/TasksQt.ts"
 import { summary, TasksLogic, TasksMessage, visible } from "../examples/tasks/shared/Tasks.ts"
 import { QtPlay, QtTest, TestQtEvents } from "../src/testing/index.ts"
@@ -33,21 +33,27 @@ describe("Tasks on Qt", () => {
       host.answerMessageBox(0) // Remove
       yield* play.trigger("Clear Completed…")
       yield* play.expect(Locator.text("Try the Qt host")).toBeAbsent()
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestQtEvents.layer))))
 
   it.effect("adds and completes tasks on real widgets", () =>
     Effect.gen(function*() {
       const app = yield* QtTest.mount(TasksQt, {}, { width: 420, height: 460 })
-      yield* app.type(Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.constructor.name === "QLineEdit")), "Ship it")
+      yield* app.type(
+        Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.constructor.name === "QLineEdit")),
+        "Ship it"
+      )
       yield* app.pressEnter(Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.constructor.name === "QLineEdit")))
       assert.include(app.texts(), "Ship it")
       yield* app.click("Ship it")
       yield* app.click("Done")
-      assert.deepStrictEqual(Arr.filter(app.texts(), (t) => t !== "✕" && !["All", "Active", "Done", "Add"].includes(t)).slice(0, 2), [
-        "Try the Qt host",
-        "Ship it"
-      ])
+      assert.deepStrictEqual(
+        Arr.filter(app.texts(), (t) => t !== "✕" && !["All", "Active", "Done", "Add"].includes(t)).slice(0, 2),
+        [
+          "Try the Qt host",
+          "Ship it"
+        ]
+      )
       assert.strictEqual((app.find("#summary") as QLabel).text(), "1 task left")
       // Rows stretch across the scroll view: the checkbox takes the room.
       const area = Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QScrollArea)) as QScrollArea

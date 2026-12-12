@@ -1,5 +1,5 @@
-import { Component, Head, UiSchema } from "effect/ui"
 import { Array as Arr, Option, Schema, String as Str } from "effect"
+import { Component, Head, UiSchema } from "effect/ui"
 import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 // -- a child with its own state, kept while its tab is hidden ----------------
@@ -155,7 +155,8 @@ export const Showcase = Qt.component({
           h.button.enabled(Str.isNonEmpty(Str.trim(model.draft))).on("clicked", M.AddedItem()).children("Add")
         ),
         h.scrollView.ref(listRef).style({ flex: 1, marginTop: 8, minHeight: 90, padding: 6 }).children(
-          Arr.map(model.items, (item, i) => h.text.key(`${i}:${item}`).style({ paddingVertical: 3 }).children(`${i + 1}. ${item}`))
+          Arr.map(model.items, (item, i) =>
+            h.text.key(`${i}:${item}`).style({ paddingVertical: 3 }).children(`${i + 1}. ${item}`))
         ),
         h.view.style({ flexDirection: "row", marginTop: 8 }).children(
           h.button.style({ marginRight: 6 }).on("clicked", M.PressedScrollToEnd()).children("Scroll to end"),
@@ -164,7 +165,8 @@ export const Showcase = Qt.component({
         ),
         section(h, "Notes"),
         h.textarea.style({ height: 70 }).placeholder("Anything else?").value(model.notes)
-          .on("input", ({ value }) => M.UpdatedNotes({ value }))
+          .on("input", ({ value }) =>
+            M.UpdatedNotes({ value }))
       ),
       // Right column: controls, tabs and status.
       h.view.style({ flexDirection: "column", width: 260 }).children(

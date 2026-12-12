@@ -1,9 +1,9 @@
 // The Qt app: the shared logic, a desktop view, and what only a desktop has:
 // a menu bar with shortcuts, and a confirmation before clearing.
-import { Component, UiSchema } from "effect/ui"
 import { Array as Arr, Option, String as Str } from "effect"
+import { Component, UiSchema } from "effect/ui"
 import { Qt, QtCommand } from "../../../src/index.ts"
-import { FILTERS, filterLabel, summary, TasksLogic, TasksMessage, visible } from "../shared/Tasks.ts"
+import { filterLabel, FILTERS, summary, TasksLogic, TasksMessage, visible } from "../shared/Tasks.ts"
 
 const QtMessage = UiSchema.TaggedEnum({ RequestedClear: {}, PressedQuit: {} })
 
@@ -39,17 +39,18 @@ export const TasksQt = Qt.component(TasksLogic, { message: QtMessage }).make({
       h.view.style({ flexDirection: "row", marginTop: 12 }).children(
         Arr.map(FILTERS, (filter) =>
           h.radio.key(filter).style({ marginRight: 16 }).checked(model.filter === filter)
-            .on("change", () => TasksMessage.ChoseFilter({ filter })).children(filterLabel[filter])
-        )
+            .on("change", () => TasksMessage.ChoseFilter({ filter })).children(filterLabel[filter]))
       ),
       h.scrollView.style({ flex: 1, marginTop: 8, padding: 4 }).children(
         Arr.map(visible(model), (task) =>
-          h.view.key(String(task.id)).style({ flexDirection: "row", alignItems: "center", paddingVertical: 2 }).children(
-            h.checkbox.style({ flex: 1 }).checked(task.done)
-              .on("change", () => TasksMessage.ToggledTask({ id: task.id })).children(task.title),
-            h.button.style({ width: 32 }).tooltip("Remove").on("clicked", TasksMessage.RemovedTask({ id: task.id })).children("✕")
-          )
-        )
+          h.view.key(String(task.id)).style({ flexDirection: "row", alignItems: "center", paddingVertical: 2 })
+            .children(
+              h.checkbox.style({ flex: 1 }).checked(task.done)
+                .on("change", () =>
+                  TasksMessage.ToggledTask({ id: task.id })).children(task.title),
+              h.button.style({ width: 32 }).tooltip("Remove").on("clicked", TasksMessage.RemovedTask({ id: task.id }))
+                .children("✕")
+            ))
       ),
       h.text.attr("id", "summary").style({ marginTop: 8, color: Qt.palette("placeholder-text") }).children(
         summary(model)

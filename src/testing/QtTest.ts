@@ -19,9 +19,6 @@
  * @stability experimental
  * @since 0.1.0
  */
-import type * as Component from "effect/ui/Component"
-import * as Renderer from "effect/ui/Renderer"
-import type * as View from "effect/ui/View"
 import {
   QAction,
   QApplication,
@@ -57,6 +54,9 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import type * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as View from "effect/ui/View"
 import * as Dialogs from "../internal/dialogs.ts"
 import type * as Qt from "../Qt.ts"
 import * as QtHost from "../QtHost.ts"
@@ -348,8 +348,9 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     const widgets = () => Arr.filter(Arr.fromIterable(live), (node): node is QWidget => node instanceof QWidget)
     const find = (target: Target): QWidget => {
       if (target instanceof QWidget) return target
-      let matches = Arr.filter(widgets(), (w) =>
-        Str.startsWith(target, "#") ? w.objectName() === Str.slice(target, 1) : textOf(w) === target
+      let matches = Arr.filter(
+        widgets(),
+        (w) => Str.startsWith(target, "#") ? w.objectName() === Str.slice(target, 1) : textOf(w) === target
       )
       if (matches.length > 1) matches = Arr.filter(matches, (w) => w.isVisible())
       if (matches.length !== 1) {
@@ -490,12 +491,17 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       trigger: (text) =>
         act(() => {
           const action = Option.getOrUndefined(Arr.findFirst(Arr.fromIterable(live), (node): node is QAction =>
-            node instanceof QAction && node.property("text").toString() === text
-          ))
-          if (action === undefined) throw new Error(`QtTest.trigger: no action ${Formatter.formatJson(text)}`)
-          if (typeof action.trigger === "function") return action.trigger()
+            node instanceof QAction && node.property("text").toString() === text))
+          if (action === undefined) {
+            throw new Error(`QtTest.trigger: no action ${Formatter.formatJson(text)}`)
+          }
+          if (typeof action.trigger === "function") {
+            return action.trigger()
+          }
           const checked = action.isCheckable() ? !action.isChecked() : false
-          if (action.isCheckable()) action.setChecked(checked)
+          if (action.isCheckable()) {
+            action.setChecked(checked)
+          }
           emit(action, "triggered", checked)
         }),
       dialog: openDialog,
@@ -511,8 +517,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         if (dialog === undefined) throw new Error("QtTest.cancelDialog: no dialog open")
         dialog.reject()
       }),
-      requestClose: (window = win.window) =>
-        Effect.tap(Effect.sync(() => !window.close()), () => settle),
+      requestClose: (window = win.window) => Effect.tap(Effect.sync(() => !window.close()), () => settle),
       resize: (width, height) => act(() => win.window.resize(width, height)),
       grab: (path) => {
         win.window.grab().save(path)

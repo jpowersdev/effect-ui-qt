@@ -1,8 +1,8 @@
 // Effect UI's host-agnostic Query and RouterStack, on real Qt widgets.
-import { Command, Head, Query, Route, Router, RouterStack, UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { Array as Arr, Deferred, Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
+import { Command, Head, Query, Route, Router, RouterStack, UiSchema } from "effect/ui"
 import { Qt } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
 
@@ -43,7 +43,7 @@ describe("Query on real widgets", () => {
       yield* Deferred.succeed(gate, undefined)
       yield* app.settle
       assert.deepStrictEqual(app.texts(), ["Hello, Qt"])
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(GetGreeting.toLayer(({ name }) => Deferred.await(gate).pipe(Effect.as(`Hello, ${name}`)))))
   })
 })
@@ -123,7 +123,8 @@ describe("RouterStack on real widgets", () => {
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Tracker, RouterStack.props(IssueRoute))
       assert.deepStrictEqual(app.texts(), ["Back", "#1 Crash on start", "#2 Slow search"])
-      const issue = (text: string) => Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.isVisible() && (w as any).text?.() === text))
+      const issue = (text: string) =>
+        Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.isVisible() && (w as any).text?.() === text))
       const list = issue("#2 Slow search")
       yield* app.click(list)
       assert.deepStrictEqual(app.texts(), ["Back", "Issue #2"])
@@ -131,7 +132,6 @@ describe("RouterStack on real widgets", () => {
       yield* app.click("Back")
       assert.deepStrictEqual(app.texts(), ["Back", "#1 Crash on start", "#2 Slow search"])
       assert.strictEqual(issue("#2 Slow search"), list, "the covered screen's widgets came back")
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(RouterStack.layer({ routes: IssueRoute, url: "/" }))))
 })
-

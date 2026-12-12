@@ -52,9 +52,9 @@ pnpm add --allow-build=@nodegui/nodegui --allow-build=@nodegui/qode @jpowersdev/
 
 ```ts
 // main.mts
+import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
 import { Effect, Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import { Qt, QtCommand, QtHost, QtSubscription } from "@jpowersdev/effect-ui-qt"
 
 const Msg = UiSchema.TaggedEnum({ Incremented: {}, Decremented: {}, Quit: {} })
 

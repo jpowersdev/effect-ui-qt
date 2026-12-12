@@ -62,6 +62,12 @@
  * @stability experimental
  * @since 0.1.0
  */
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Option from "effect/Option"
+import * as Rec from "effect/Record"
+import type * as Scope from "effect/Scope"
 import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
 import type * as Case from "effect/ui/testing/Case"
@@ -69,12 +75,6 @@ import * as Locator from "effect/ui/testing/Locator"
 import * as Play from "effect/ui/testing/Play"
 import * as TestHost from "effect/ui/testing/TestHost"
 import type * as View from "effect/ui/View"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
-import * as Option from "effect/Option"
-import * as Rec from "effect/Record"
-import type * as Scope from "effect/Scope"
 import { observe } from "../internal/heard.ts"
 import * as Text from "../internal/text.ts"
 import * as Qt from "../Qt.ts"
@@ -366,7 +366,15 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
         } else if (element.tag === "action") {
           action.send(element, "triggered", { checked: false })
         } else if (!Rec.has(element.handlers, "clicked") && Rec.has(element.handlers, "click")) {
-          action.send(element, "click", { x: 0, y: 0, button: "left", ctrl: false, shift: false, alt: false, meta: false })
+          action.send(element, "click", {
+            x: 0,
+            y: 0,
+            button: "left",
+            ctrl: false,
+            shift: false,
+            alt: false,
+            meta: false
+          })
         } else {
           action.send(element, "clicked", { checked: false })
         }
@@ -491,7 +499,9 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
             return value === expected ? undefined : `its value is ${Formatter.formatJson(value)}`
           }),
         toBeChecked: (expected = true) =>
-          one((node) => (node.props?.checked === true) === expected ? undefined : `its checked is ${String(node.props?.checked)}`),
+          one((node) =>
+            (node.props?.checked === true) === expected ? undefined : `its checked is ${String(node.props?.checked)}`
+          ),
         toHaveSelectedIndex: (expected: number) =>
           one((node) => {
             const index = node.props?.selectedIndex ?? 0
