@@ -36,6 +36,7 @@ export const buttonsOf = (dialog: QDialog): ReadonlyArray<QPushButton> => button
 
 export type OnDialog = (dialog: QDialog) => void
 
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- an internal helper, always called with all its arguments
 export const fileDialog = (
   parent: QWidget,
   options: Qt.FileDialogOptions,
@@ -74,6 +75,7 @@ export const fileDialog = (
     onDialog?.(dialog)
   })
 
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- an internal helper, always called with all its arguments
 export const messageBox = (
   parent: QWidget,
   options: Qt.MessageBoxOptions,

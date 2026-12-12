@@ -17,6 +17,7 @@ export const CounterMessage = UiSchema.TaggedEnum({
 
 const MAX_NAME = 16
 
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Counter = Qt.component({
   name: "Counter",
   model: CounterModel,

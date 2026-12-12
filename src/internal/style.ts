@@ -99,6 +99,7 @@ const marginsOf = (style: Qt.Style): Margins => {
  * container's children, and stylesheet padding would switch a native control
  * to stylesheet drawing.
  */
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- an internal helper, always called with all its arguments
 export const compile = (
   style: Qt.Style | undefined,
   previousYogaKeys: ReadonlySet<string> | undefined,
@@ -215,6 +216,7 @@ export const prefixedProperties = (css: string): ReadonlySet<string> => {
 }
 
 /** Unsets the Yoga properties `previous` set that `next` doesn't. */
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- an internal helper, always called with all its arguments
 export const resetDropped = (
   widget: { setProperty(name: string, value: string | number): void },
   previous: ReadonlySet<string> | undefined,

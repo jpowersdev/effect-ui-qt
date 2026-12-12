@@ -36,6 +36,7 @@ const TasksDef = Component.define({
   message: TasksMessage
 })
 
+// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const TasksLogic = TasksDef.logic({
   init: () => ({
     tasks: [
