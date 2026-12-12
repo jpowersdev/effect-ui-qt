@@ -43,6 +43,7 @@ describe("Query on real widgets", () => {
       yield* Deferred.succeed(gate, undefined)
       yield* app.settle
       assert.deepStrictEqual(app.texts(), ["Hello, Qt"])
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(GetGreeting.toLayer(({ name }) => Deferred.await(gate).pipe(Effect.as(`Hello, ${name}`)))))
   })
 })
@@ -130,6 +131,7 @@ describe("RouterStack on real widgets", () => {
       yield* app.click("Back")
       assert.deepStrictEqual(app.texts(), ["Back", "#1 Crash on start", "#2 Slow search"])
       assert.strictEqual(issue("#2 Slow search"), list, "the covered screen's widgets came back")
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(RouterStack.layer({ routes: IssueRoute, url: "/" }))))
 })
 

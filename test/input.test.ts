@@ -3,8 +3,10 @@ import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QComboBox, QLabel, QLineEdit, QMenu, QPlainTextEdit } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { join } from "node:path"
 import { Gallery } from "../examples/gallery/Gallery.ts"
 import { Notes, NotesFile } from "../examples/notes/Notes.ts"

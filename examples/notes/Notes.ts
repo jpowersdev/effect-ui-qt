@@ -3,7 +3,9 @@
 // before losing work, an About window and a tray icon.
 import { Command, Head, UiSchema } from "effect/ui"
 import { Array as Arr, Data, Effect, Option, Schema, String as Str } from "effect"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { readFile, writeFile } from "node:fs/promises"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"

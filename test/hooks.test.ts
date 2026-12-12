@@ -2,6 +2,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
 import { Array as Arr, Deferred, Effect, Formatter, type Scope } from "effect"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"

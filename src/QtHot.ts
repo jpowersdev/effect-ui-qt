@@ -29,8 +29,11 @@ import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Component from "effect/ui/Component"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the hot-reload watcher; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { existsSync, watch as watchFiles } from "node:fs"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the hot-reload watcher; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { stat } from "node:fs/promises"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the hot-reload watcher; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { basename, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
