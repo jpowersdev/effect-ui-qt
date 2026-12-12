@@ -37,7 +37,7 @@ describe("keyboard", () => {
       const Msg = UiSchema.TaggedEnum({ Typed: { value: Schema.String }, Blocked: {} })
       const NoX = Qt.component({
         name: "NoX",
-        model: Schema.Struct({ value: Schema.String, blocked: Schema.Number }),
+        model: Schema.Struct({ value: Schema.String, blocked: Schema.Finite }),
         message: Msg
       }).make({
         init: () => ({ value: "", blocked: 0 }),

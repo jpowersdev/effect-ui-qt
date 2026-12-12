@@ -249,7 +249,7 @@ const MatchExactlyRecursive = 64
  *
  * const Msg = UiSchema.TaggedEnum({ Incremented: {} })
  *
- * const Counter = Qt.component({ name: "Counter", model: Schema.Number, message: Msg }).make({
+ * const Counter = Qt.component({ name: "Counter", model: Schema.Finite, message: Msg }).make({
  *   init: () => 0,
  *   update: { Incremented: ($) => $.model + 1 },
  *   view: (h, count) =>

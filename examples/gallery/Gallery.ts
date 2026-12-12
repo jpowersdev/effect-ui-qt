@@ -27,36 +27,36 @@ export const TREE: ReadonlyArray<Qt.TreeNode> = [
 ]
 
 export const GalleryModel = Schema.Struct({
-  tab: Schema.Number,
-  size: Schema.Number,
-  quantity: Schema.Number,
-  price: Schema.Number,
+  tab: Schema.Finite,
+  size: Schema.Finite,
+  quantity: Schema.Finite,
+  price: Schema.Finite,
   date: Schema.String,
-  progress: Schema.Number,
-  file: Schema.Number,
+  progress: Schema.Finite,
+  file: Schema.Finite,
   node: Schema.String,
   opened: Schema.String,
-  clicks: Schema.Number,
-  wheel: Schema.Number,
+  clicks: Schema.Finite,
+  wheel: Schema.Finite,
   hovering: Schema.Boolean,
   pointer: Schema.String,
   dropped: Schema.Array(Schema.String)
 })
 
 export const GalleryMessage = UiSchema.TaggedEnum({
-  ChoseTab: { index: Schema.Number },
-  ChoseSize: { index: Schema.Number },
-  SetQuantity: { value: Schema.Number },
-  SetPrice: { value: Schema.Number },
+  ChoseTab: { index: Schema.Finite },
+  ChoseSize: { index: Schema.Finite },
+  SetQuantity: { value: Schema.Finite },
+  SetPrice: { value: Schema.Finite },
   SetDate: { value: Schema.String },
-  SetProgress: { value: Schema.Number },
-  PickedFile: { row: Schema.Number },
+  SetProgress: { value: Schema.Finite },
+  PickedFile: { row: Schema.Finite },
   PickedNode: { id: Schema.String },
   Opened: { what: Schema.String },
   Clicked: {},
-  Wheeled: { delta: Schema.Number },
+  Wheeled: { delta: Schema.Finite },
   Hovered: { hovering: Schema.Boolean },
-  Moved: { x: Schema.Number, y: Schema.Number },
+  Moved: { x: Schema.Finite, y: Schema.Finite },
   Dropped: { paths: Schema.Array(Schema.String), text: Schema.String }
 })
 const M = GalleryMessage

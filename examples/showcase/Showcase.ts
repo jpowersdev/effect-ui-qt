@@ -12,7 +12,7 @@ const TallyMessage = UiSchema.TaggedEnum({ Clicked: {} })
 export const Tally = Qt.component({
   name: "Tally",
   props: Schema.Struct({ label: Schema.String }),
-  model: Schema.Number,
+  model: Schema.Finite,
   message: TallyMessage
 }).make({
   init: () => 0,
@@ -33,8 +33,8 @@ export const ShowcaseModel = Schema.Struct({
   items: Schema.Array(Schema.String),
   notes: Schema.String,
   subscribed: Schema.Boolean,
-  size: Schema.Number,
-  volume: Schema.Number,
+  size: Schema.Finite,
+  volume: Schema.Finite,
   tab: Schema.Literals(["one", "two"]),
   saved: Schema.Boolean,
   closeRefused: Schema.Boolean,
@@ -49,8 +49,8 @@ export const ShowcaseMessage = UiSchema.TaggedEnum({
   AddedItem: {},
   UpdatedNotes: { value: Schema.String },
   ToggledSubscribed: { checked: Schema.Boolean },
-  ChoseSize: { index: Schema.Number },
-  MovedVolume: { value: Schema.Number },
+  ChoseSize: { index: Schema.Finite },
+  MovedVolume: { value: Schema.Finite },
   ChoseTab: { tab: Schema.Literals(["one", "two"]) },
   PressedFocusDraft: {},
   PressedScrollToEnd: {},
@@ -61,7 +61,7 @@ export const ShowcaseMessage = UiSchema.TaggedEnum({
   PressedQuit: {},
   RequestedClose: {},
   PressedKey: { key: Schema.String },
-  Resized: { width: Schema.Number, height: Schema.Number },
+  Resized: { width: Schema.Finite, height: Schema.Finite },
   Done: {}
 })
 const M = ShowcaseMessage
