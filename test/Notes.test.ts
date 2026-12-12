@@ -7,8 +7,10 @@ import { Array as Arr, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Qt, QtCommand } from "../src/index.ts"
 import { Effect, Layer } from "effect"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { join } from "node:path"
 import { Notes, NotesFile } from "../examples/notes/Notes.ts"
 import { QtPlay, QtTest, TestQtEvents } from "../src/testing/index.ts"
@@ -31,6 +33,7 @@ describe("Notes on TestHost", () => {
       const saved = yield* Schema.decodeEffect(Schema.fromJsonString(NotesFile))(readFileSync(path, "utf8"))
       assert.deepStrictEqual(Arr.map(saved.notes, (n) => n.title), ["Welcome", "Groceries"])
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "FileDialog" && a.options.mode === "save"))
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("opens a file dropped on the list", () =>
@@ -42,6 +45,7 @@ describe("Notes on TestHost", () => {
       yield* play.drop(Locator.tag("list"), { paths: ["/tmp/picture.png", path] })
       yield* play.expect(Locator.text("1 notes · Opened dropped.json")).toExist()
       yield* play.expect(Locator.attr("id", "title")).toHaveValue("From disk")
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("asks before quitting with unsaved notes, and quits on Discard", () =>
@@ -58,6 +62,7 @@ describe("Notes on TestHost", () => {
       host.answerMessageBox(1) // Discard
       yield* play.trigger("Quit")
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "Quit"))
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("deletes from the context menu and opens About in its own window", () =>
@@ -70,6 +75,7 @@ describe("Notes on TestHost", () => {
       yield* play.expect(Locator.tag("window")).toExist()
       yield* play.closeWindow(Locator.tag("window"))
       yield* play.expect(Locator.tag("window")).toBeAbsent()
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 })
 

@@ -31,6 +31,7 @@ describe("Gallery on TestHost", () => {
       yield* play.expect(Locator.attr("id", "summary")).toHaveText(
         "4 × Large at €9.50 = €38.00, delivered 2027-01-15"
       )
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("picks and activates table rows and tree nodes", () =>
@@ -41,6 +42,7 @@ describe("Gallery on TestHost", () => {
       yield* play.pick(Locator.tag("tree"), "src/QtHost.ts")
       yield* play.activate(Locator.tag("table"), 0)
       yield* play.expect(Locator.attr("id", "picked")).toHaveText("Row 2 · node src/QtHost.ts · opened README.md")
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("hears clicks, wheels, hovers and drops on a plain view", () =>
@@ -54,6 +56,7 @@ describe("Gallery on TestHost", () => {
       yield* play.expect(Locator.attr("id", "pointer")).toHaveText("1 clicks · wheel -2 · at 12, 34")
       yield* play.drop(pad, { paths: ["/home/me/photo.jpg"] })
       yield* play.expect(Locator.attr("id", "dropped")).toHaveText("Dropped: /home/me/photo.jpg")
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 })
 

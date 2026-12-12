@@ -33,6 +33,7 @@ describe("Tasks on Qt", () => {
       host.answerMessageBox(0) // Remove
       yield* play.trigger("Clear Completed…")
       yield* play.expect(Locator.text("Try the Qt host")).toBeAbsent()
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestQtEvents.layer))))
 
   it.effect("adds and completes tasks on real widgets", () =>
