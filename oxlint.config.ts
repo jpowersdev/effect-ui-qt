@@ -22,7 +22,12 @@ export default defineConfig({
     "effecttsgo/experimental-api-usage": "off",
     "effecttsgo/unstable-api-usage": "off",
     // Only the public API promises a stability.
-    "effecttsgo/api-stability-leak": "off"
+    "effecttsgo/api-stability-leak": "off",
+    // As effect/ui's hosts (html, native, opentui): commands, subscriptions
+    // and constructors start a value rather than transform one, so they have
+    // no data-last form. A combinator that transforms a value should get one,
+    // through `dual`, as effect/ui's Command.map does.
+    "effecttsgo/missing-pipeable-signature": "off"
   },
   overrides: [{
     files: ["src/**"],

@@ -126,7 +126,6 @@ const edit = (model: NotesModel, f: (note: Note) => Note): Partial<NotesModel> =
   dirty: true
 })
 
-// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const Notes = Qt.component({
   name: "Notes",
   model: NotesModel,

@@ -7,7 +7,6 @@ import { FILTERS, filterLabel, summary, TasksLogic, TasksMessage, visible } from
 
 const QtMessage = UiSchema.TaggedEnum({ RequestedClear: {}, PressedQuit: {} })
 
-// oxlint-disable-next-line effecttsgo/missing-pipeable-signature -- a component, whose call signature effect/ui's Component gives it
 export const TasksQt = Qt.component(TasksLogic, { message: QtMessage }).make({
   update: {
     // Desktop-only: ask before clearing. The answer is the shared message.
