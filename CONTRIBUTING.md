@@ -52,35 +52,36 @@ pnpm test
 
 ## Scripts
 
-| Script             | What it does                                              |
-| ------------------ | --------------------------------------------------------- |
-| `pnpm notes`       | The notes example: menus, file dialogs, drag and drop     |
-| `pnpm gallery`     | Tabs, radios, spin boxes, dates, tables, trees, pointer   |
-| `pnpm showcase`    | Shortcuts, close veto, Commands, bound children, hot reload |
-| `pnpm example`     | The counter                                               |
-| `pnpm tasks`       | The Qt half of the tasks example                          |
-| `pnpm test [files]`| vitest under qode, with Qt offscreen                      |
-| `pnpm check`       | Typecheck, with tsrs                                      |
-| `pnpm lint`        | oxlint, with every rule of the Effect language service    |
-| `pnpm build`       | Compile `src/` to `dist/`                                 |
-| `pnpm jsdocs --check` | Check the public JSDoc                                 |
+| Script                | What it does                                                |
+| --------------------- | ----------------------------------------------------------- |
+| `pnpm notes`          | The notes example: menus, file dialogs, drag and drop       |
+| `pnpm gallery`        | Tabs, radios, spin boxes, dates, tables, trees, pointer     |
+| `pnpm showcase`       | Shortcuts, close veto, Commands, bound children, hot reload |
+| `pnpm example`        | The counter                                                 |
+| `pnpm tasks`          | The Qt half of the tasks example                            |
+| `pnpm test [files]`   | vitest under qode, with Qt offscreen                        |
+| `pnpm check`          | Typecheck, with tsrs                                        |
+| `pnpm lint`           | oxlint, with every Effect language service rule, and dprint |
+| `pnpm lint-fix`       | Apply oxlint's fixes, and format with dprint                |
+| `pnpm build`          | Compile `src/` to `dist/`                                   |
+| `pnpm jsdocs --check` | Check the public JSDoc                                      |
 
 ## The NodeGui patch
 
 `patches/@nodegui__nodegui.patch` is applied by pnpm on install and built by `pnpm build:addon`. It changes
 NodeGui 0.74.2:
 
-| Change | Why |
-| --- | --- |
-| `QWidget.simulate(kind, options)` | Real input for `QtTest`: mouse and keys through `QTest` (so shortcuts fire), wheel, drag and drop, context menus, enter and leave. Links Qt's Test module. |
-| `QPlainTextEdit.cursorPosition()` / `setCursorPosition()` | A controlled `textarea` keeps its caret when the Model rewrites the text. |
-| `QAction.trigger()` | `QtTest.trigger`. |
-| Item ownership | Collecting an item's wrapper deleted the item even after a view owned it, so the view's own delete crashed. |
-| Bug fixes | `QTabWidget.insertTab`/`addTab`/`removeTab`, `QMenu.addMenu`, `QMessageBox.setDefaultButton`, and `QDialog`'s `finished` and `rejected`. |
-| `FlexLayout` lays out at once | Stock `FlexLayout::setGeometry` defers its layout to a 10ms timer, so each level of nesting lands a tick after its parent and Qt paints the steps in between: new widgets at their default place, then moved. Every screen change flickered. |
-| Wrapped text measured at its width | `FlexLayout` measured every widget by its size hint alone, so a word-wrapped label guessed where it would wrap and came out too tall (a selectable one more so), with the extra showing as space around it. It now asks the label's height for the width it gets. |
-| Measured again when content changes | Yoga kept each widget's first measured size, since nothing marked its node dirty: a label whose text changed kept the old text's size. `FlexLayout::invalidate` now marks its measured children dirty and passes the change up. |
-| A scroll area hears its viewport resize | A scrollbar showing or hiding resizes the viewport but not the scroll area, so the host, listening to the area, never refit the content, which stayed a scrollbar too wide. `NScrollArea` now passes the viewport's resize on as its own `Resize`. |
+| Change                                                    | Why                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QWidget.simulate(kind, options)`                         | Real input for `QtTest`: mouse and keys through `QTest` (so shortcuts fire), wheel, drag and drop, context menus, enter and leave. Links Qt's Test module.                                                                                                        |
+| `QPlainTextEdit.cursorPosition()` / `setCursorPosition()` | A controlled `textarea` keeps its caret when the Model rewrites the text.                                                                                                                                                                                         |
+| `QAction.trigger()`                                       | `QtTest.trigger`.                                                                                                                                                                                                                                                 |
+| Item ownership                                            | Collecting an item's wrapper deleted the item even after a view owned it, so the view's own delete crashed.                                                                                                                                                       |
+| Bug fixes                                                 | `QTabWidget.insertTab`/`addTab`/`removeTab`, `QMenu.addMenu`, `QMessageBox.setDefaultButton`, and `QDialog`'s `finished` and `rejected`.                                                                                                                          |
+| `FlexLayout` lays out at once                             | Stock `FlexLayout::setGeometry` defers its layout to a 10ms timer, so each level of nesting lands a tick after its parent and Qt paints the steps in between: new widgets at their default place, then moved. Every screen change flickered.                      |
+| Wrapped text measured at its width                        | `FlexLayout` measured every widget by its size hint alone, so a word-wrapped label guessed where it would wrap and came out too tall (a selectable one more so), with the extra showing as space around it. It now asks the label's height for the width it gets. |
+| Measured again when content changes                       | Yoga kept each widget's first measured size, since nothing marked its node dirty: a label whose text changed kept the old text's size. `FlexLayout::invalidate` now marks its measured children dirty and passes the change up.                                   |
+| A scroll area hears its viewport resize                   | A scrollbar showing or hiding resizes the viewport but not the scroll area, so the host, listening to the area, never refit the content, which stayed a scrollbar too wide. `NScrollArea` now passes the viewport's resize on as its own `Resize`.                |
 
 The host detects the patch and works without it. On stock NodeGui, an app loses:
 
@@ -98,18 +99,18 @@ add-on from source. The plan is to send it upstream.
 
 ## Source layout
 
-| Path | What |
-| --- | --- |
-| `src/Qt.ts` | The vocabulary, `Qt.Style`, `Qt.palette`, `Qt.Host` |
-| `src/QtHost.ts` | The `Renderer.Host`, window services, `QtHost.run` and `QtHost.layer` |
-| `src/QtCommand.ts`, `QtSubscription.ts`, `QtKeyboard.ts`, `QtHot.ts` | Commands, Subscriptions, key names, hot reload |
-| `src/internal/kinds.ts` | What each tag is: widget, children, value, props, signals |
-| `src/internal/pointer.ts`, `dialogs.ts`, `style.ts` | Pointer and drop events, dialogs, the style compiler |
-| `src/testing/` | `QtPlay`, `QtTest`, `TestQtEvents` |
-| `examples/` | The example apps |
-| `test/` | The test suite |
-| `site/` | The docs site |
-| `flake.nix` | Dev shells and the `qode` package |
+| Path                                                                 | What                                                                  |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `src/Qt.ts`                                                          | The vocabulary, `Qt.Style`, `Qt.palette`, `Qt.Host`                   |
+| `src/QtHost.ts`                                                      | The `Renderer.Host`, window services, `QtHost.run` and `QtHost.layer` |
+| `src/QtCommand.ts`, `QtSubscription.ts`, `QtKeyboard.ts`, `QtHot.ts` | Commands, Subscriptions, key names, hot reload                        |
+| `src/internal/kinds.ts`                                              | What each tag is: widget, children, value, props, signals             |
+| `src/internal/pointer.ts`, `dialogs.ts`, `style.ts`                  | Pointer and drop events, dialogs, the style compiler                  |
+| `src/testing/`                                                       | `QtPlay`, `QtTest`, `TestQtEvents`                                    |
+| `examples/`                                                          | The example apps                                                      |
+| `test/`                                                              | The test suite                                                        |
+| `site/`                                                              | The docs site                                                         |
+| `flake.nix`                                                          | Dev shells and the `qode` package                                     |
 
 The host implements these optional `Renderer.Host` hooks:
 
