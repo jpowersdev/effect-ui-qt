@@ -2,7 +2,7 @@
 import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
-import { Effect, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt } from "../src/index.ts"
@@ -10,7 +10,7 @@ import { QtTest } from "../src/testing/index.ts"
 
 const labelText = (widget: QWidget) => (widget as QLabel).text()
 const only = <W extends QWidget>(app: QtTest.MountedApp<any, any, any>, type: new(...args: any) => W): W => {
-  const found = app.widgets().filter((w): w is W => w instanceof type)
+  const found = Arr.filter(app.widgets(), (w): w is W => w instanceof type)
   assert.strictEqual(found.length, 1, `one ${type.name}`)
   return found[0]!
 }
@@ -64,16 +64,16 @@ describe("QtHost on real widgets", () => {
               h.button.on("clicked", Msg.Toggled()).children("toggle")
             ),
             model.banner && h.text.children("banner"),
-            ...model.items.map((item) => h.text.key(item).children(`item ${item}`))
+            ...Arr.map(model.items, (item) => h.text.key(item).children(`item ${item}`))
           )
       })
       const app = yield* QtTest.mount(List, {})
-      const items = () => app.texts().filter((t) => !["reverse", "drop", "toggle"].includes(t)).join(" ")
+      const items = () => Arr.join(Arr.filter(app.texts(), (t) => !["reverse", "drop", "toggle"].includes(t)), " ")
       assert.strictEqual(items(), "item a item b item c item d")
-      const labels = new Set(app.widgets().filter((w) => w instanceof QLabel))
+      const labels = new Set(Arr.filter(app.widgets(), (w) => w instanceof QLabel))
       yield* app.click("reverse")
       assert.strictEqual(items(), "item d item c item b item a")
-      assert.isTrue(app.widgets().filter((w) => w instanceof QLabel).every((l) => labels.has(l)), "moves reuse widgets")
+      assert.isTrue(Arr.every(Arr.filter(app.widgets(), (w) => w instanceof QLabel), (l) => labels.has(l)), "moves reuse widgets")
       yield* app.click("toggle")
       assert.strictEqual(items(), "banner item d item c item b item a")
       yield* app.click("drop")
@@ -100,7 +100,7 @@ describe("QtHost on real widgets", () => {
       yield* app.click("Subscribe to updates")
       assert.isTrue((app.find("Subscribe to updates") as QCheckBox).isChecked())
       assert.isTrue(app.root.model()?.subscribed)
-      const slider = app.widgets().find((w) => w.constructor.name === "QSlider")!
+      const slider = Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.constructor.name === "QSlider"))
       yield* app.slide(slider, 80)
       assert.strictEqual(app.root.model()?.volume, 80)
       assert.include(app.texts(), "80")
@@ -182,19 +182,19 @@ describe("QtHost on real widgets", () => {
       })
       const app = yield* QtTest.mount(Panel, {}, { width: 500, height: 300 })
       const size = (id: string) => `${app.find(id).width()}x${app.find(id).height()}`
-      const shown = ["#outer", "#inner", "#row", "#cell0"].map(size)
+      const shown = Arr.map(["#outer", "#inner", "#row", "#cell0"], size)
       const show = (outer: boolean, inner: boolean, rows = 1) =>
         Effect.andThen(Effect.sync(() => app.root.send(Msg.Shown({ outer, inner, rows }))), app.settle)
       // Both hidden and shown again in one update each: the panel came back blank.
       yield* show(false, false)
       yield* show(true, true)
-      assert.deepStrictEqual(["#outer", "#inner", "#row", "#cell0"].map(size), shown)
+      assert.deepStrictEqual(Arr.map(["#outer", "#inner", "#row", "#cell0"], size), shown)
       // The inner one shown first, while its parent is still hidden.
       yield* show(true, false)
       yield* show(false, false)
       yield* show(false, true)
       yield* show(true, true)
-      assert.deepStrictEqual(["#outer", "#inner", "#row", "#cell0"].map(size), shown)
+      assert.deepStrictEqual(Arr.map(["#outer", "#inner", "#row", "#cell0"], size), shown)
       // Content that changed while hidden.
       yield* show(false, false)
       yield* show(false, false, 2)
@@ -331,7 +331,7 @@ describe("QtHost on real widgets", () => {
         update: { Restyled: () => false },
         view: (h, sized) =>
           h.view.style({ width: 300 }).children(
-            ...fields.map((tag) => h[tag].attr("id", tag).style(sized ? { height: 50 } : {})),
+            ...Arr.map(fields, (tag) => h[tag].attr("id", tag).style(sized ? { height: 50 } : {})),
             h.input.attr("id", "plain"),
             h.button.attr("id", "unsize").on("clicked", Msg.Restyled()).children("Unsize"),
             h.view.style({ flexDirection: "row" }).children(

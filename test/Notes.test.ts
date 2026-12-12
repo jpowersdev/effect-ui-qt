@@ -3,7 +3,7 @@
 import { Locator, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { QListWidget, QMainWindow, QMenu, QMenuBar } from "@nodegui/nodegui"
-import { Schema } from "effect"
+import { Array as Arr, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Qt, QtCommand } from "../src/index.ts"
 import { Effect, Layer } from "effect"
@@ -30,7 +30,7 @@ describe("Notes on TestHost", () => {
       yield* play.expect(Locator.text("2 notes · Saved saved.json")).toExist()
       const saved = JSON.parse(readFileSync(path, "utf8"))
       assert.deepStrictEqual(saved.notes.map((n: { title: string }) => n.title), ["Welcome", "Groceries"])
-      assert.isTrue(host.actions.some((a) => a._tag === "FileDialog" && a.options.mode === "save"))
+      assert.isTrue(Arr.some(host.actions, (a) => a._tag === "FileDialog" && a.options.mode === "save"))
     }).pipe(Effect.provide(layer)))
 
   it.effect("opens a file dropped on the list", () =>
@@ -53,10 +53,10 @@ describe("Notes on TestHost", () => {
       host.answerMessageBox(2)
       assert.isTrue(events.requestClose(), "the close was refused")
       yield* play.expect(Locator.attr("id", "body")).toHaveValue("changed")
-      assert.isFalse(host.actions.some((a) => a._tag === "Quit"))
+      assert.isFalse(Arr.some(host.actions, (a) => a._tag === "Quit"))
       host.answerMessageBox(1) // Discard
       yield* play.trigger("Quit")
-      assert.isTrue(host.actions.some((a) => a._tag === "Quit"))
+      assert.isTrue(Arr.some(host.actions, (a) => a._tag === "Quit"))
     }).pipe(Effect.provide(layer)))
 
   it.effect("deletes from the context menu and opens About in its own window", () =>
@@ -77,7 +77,7 @@ describe("Notes on real widgets", () => {
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Notes, {}, { width: 720, height: 480 })
       assert.instanceOf(app.window.menuBar(), QMenuBar)
-      const menus = app.widgets().filter((w) => w instanceof QMenu)
+      const menus = Arr.filter(app.widgets(), (w) => w instanceof QMenu)
       // File, Note, Help, the context menu and the tray's menu.
       assert.strictEqual(menus.length, 5)
       yield* app.trigger("Add Note")
@@ -132,7 +132,7 @@ describe("context menus on single widgets", () => {
       assert.strictEqual(list.property("contextMenuPolicy").toInt(), 3)
       ;(list as any).emitter.emit("customContextMenuRequested", { x: 10, y: 10 })
       yield* app.settle
-      const open = app.widgets().filter((w) => w instanceof QMenu && w.isVisible())
+      const open = Arr.filter(app.widgets(), (w) => w instanceof QMenu && w.isVisible())
       assert.strictEqual(open.length, 1, "one menu popped up")
       ;(open[0] as QMenu).hide()
     }))

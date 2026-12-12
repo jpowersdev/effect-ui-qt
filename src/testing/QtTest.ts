@@ -48,8 +48,12 @@ import {
   QTreeWidget,
   QWidget
 } from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
 import * as Dialogs from "../internal/dialogs.ts"
 import type * as Qt from "../Qt.ts"
@@ -222,6 +226,11 @@ const turn = Effect.andThen(
 // QAbstractItemView::MatchFlag: MatchExactly | MatchRecursive.
 const MatchExactlyRecursive = 64
 
+// The texts' reading order: top to bottom, then left to right.
+type Placed = { readonly x: number; readonly y: number }
+const byY = Order.mapInput(Order.Number, (placed: Placed) => placed.y)
+const byX = Order.mapInput(Order.Number, (placed: Placed) => placed.x)
+
 /**
  * Mounts `component` with `props` in a window of real Qt widgets for the life
  * of the current Scope, settles, and returns a {@link MountedApp} for driving
@@ -332,13 +341,13 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       })
     )
 
-    const widgets = () => [...live].filter((node): node is QWidget => node instanceof QWidget)
+    const widgets = () => Arr.filter(Arr.fromIterable(live), (node): node is QWidget => node instanceof QWidget)
     const find = (target: Target): QWidget => {
       if (target instanceof QWidget) return target
-      let matches = widgets().filter((w) =>
+      let matches = Arr.filter(widgets(), (w) =>
         target.startsWith("#") ? w.objectName() === target.slice(1) : textOf(w) === target
       )
-      if (matches.length > 1) matches = matches.filter((w) => w.isVisible())
+      if (matches.length > 1) matches = Arr.filter(matches, (w) => w.isVisible())
       if (matches.length !== 1) {
         throw new Error(`QtTest.find(${JSON.stringify(target)}): ${matches.length} widgets match`)
       }
@@ -350,7 +359,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       ...types: ReadonlyArray<new(...args: any) => W>
     ): W => {
       const widget = find(target)
-      if (!types.some((type) => widget instanceof type)) {
+      if (!Arr.some(types, (type) => widget instanceof type)) {
         throw new Error(`QtTest.${step}: a ${widget.constructor.name} can't do that`)
       }
       return widget as W
@@ -362,7 +371,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       return false
     }
     const act = (f: () => void) => Effect.andThen(Effect.sync(f), settle)
-    const openDialog = () => dialogs.findLast(Dialogs.isOpen)
+    const openDialog = () => Option.getOrUndefined(Arr.findLast(dialogs, Dialogs.isOpen))
 
     yield* settle
     return {
@@ -373,15 +382,17 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       widgets,
       find,
       texts: () =>
-        widgets()
-          .filter((w) => w.isVisible() && (textOf(w) ?? "") !== "" && inMain(w))
-          .map((w) => {
+        pipe(
+          widgets(),
+          Arr.filter((w) => w.isVisible() && (textOf(w) ?? "") !== "" && inMain(w)),
+          Arr.map((w) => {
             const origin = w.mapTo(win.root, new QPoint(0, 0))
             return { text: textOf(w)!, x: origin.x(), y: origin.y() }
-          })
-          .sort((a, b) => a.y - b.y || a.x - b.x)
-          .map((entry) => entry.text),
-      windows: () => [...live].filter((node): node is QMainWindow => node instanceof QMainWindow),
+          }),
+          Arr.sort(Order.combine(byY, byX)),
+          Arr.map((entry) => entry.text)
+        ),
+      windows: () => Arr.filter(Arr.fromIterable(live), (node): node is QMainWindow => node instanceof QMainWindow),
       click: (target) =>
         act(() => {
           const widget = find(target)
@@ -469,14 +480,14 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         }),
       setDate: (target, value) =>
         act(() => {
-          const [y, m, d] = value.split("-").map(Number)
+          const [y, m, d] = Arr.map(value.split("-"), (part) => Number(part))
           findAs("setDate", target, QDateEdit).setDate(new QDate(y!, m!, d!))
         }),
       trigger: (text) =>
         act(() => {
-          const action = [...live].find((node): node is QAction =>
+          const action = Option.getOrUndefined(Arr.findFirst(Arr.fromIterable(live), (node): node is QAction =>
             node instanceof QAction && node.property("text").toString() === text
-          )
+          ))
           if (action === undefined) throw new Error(`QtTest.trigger: no action ${JSON.stringify(text)}`)
           if (typeof action.trigger === "function") return action.trigger()
           const checked = action.isCheckable() ? !action.isChecked() : false

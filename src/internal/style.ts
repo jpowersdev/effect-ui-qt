@@ -7,6 +7,8 @@
  * preprocessing sends them): Qt applies a stylesheet's properties only when it
  * polishes the widget, which a widget that starts hidden never is.
  */
+import * as Arr from "effect/Array"
+import * as Rec from "effect/Record"
 import type * as Qt from "../Qt.ts"
 
 // Yoga keys and the value that restores Yoga's default once a key is removed.
@@ -181,7 +183,7 @@ const prefixed: Readonly<Record<string, string>> = {
 // What unsets each one. Borders are numbers, where NaN is Yoga's "undefined":
 // zero would hide a border the stylesheet sets for every edge.
 const prefixedDefaults: Readonly<Record<string, string | number>> = {
-  ...Object.fromEntries(Object.keys(yogaDefaults).map((key) => [yogaProperty(key), yogaDefaults[key]!])),
+  ...Rec.fromEntries(Arr.map(Rec.keys(yogaDefaults), (key) => [yogaProperty(key), yogaDefaults[key]!] as const)),
   yDirection: "inherit",
   yOverflow: "visible",
   yAspectRatio: Number.NaN,

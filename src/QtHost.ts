@@ -50,8 +50,9 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
-import type * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
+import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
 import * as Pointer from "./internal/pointer.ts"
@@ -437,7 +438,9 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     contextMenuHosts.add(widget)
     widget.setContextMenuPolicy(CustomContextMenu)
     widget.addEventListener("customContextMenuRequested", (pos: { x: number; y: number }) => {
-      const menu = childrenOf(widget).find((child) => tags.get(child as object) === "contextMenu")
+      const menu = Option.getOrUndefined(
+        Arr.findFirst(childrenOf(widget), (child) => tags.get(child as object) === "contextMenu")
+      )
       if (menu instanceof QMenu) menu.popup(widget.mapToGlobal(new QPoint(pos.x, pos.y)))
     })
   }
@@ -698,7 +701,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   const rebuildMenu = (menu: Obj): void => {
     const list = childrenOf(menu)
     if (menu instanceof QSystemTrayIcon) {
-      const first = list.find((child) => child instanceof QMenu)
+      const first = Option.getOrUndefined(Arr.findFirst(list, (child) => child instanceof QMenu))
       if (first instanceof QMenu) menu.setContextMenu(first)
       return
     }
@@ -979,7 +982,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         node.hide()
         node.setParent(null as never)
       }
-      children.set(parent, list.length === nodes.length ? [] : list.filter((node) => !gone.has(node)))
+      children.set(parent, list.length === nodes.length ? [] : Arr.filter(list, (node) => !gone.has(node)))
       syncText(parent)
     },
 
@@ -1076,7 +1079,7 @@ const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
     const original = host[name] as (...args: Array<unknown>) => void
     ;(out as any)[name] = (...args: Array<unknown>) => {
       // oxlint-disable-next-line effecttsgo/global-console -- a synchronous trace of host calls, to stderr, outside any fiber
-      console.error(`[qt] ${name}(${args.map(describe).join(", ")})`)
+      console.error(`[qt] ${name}(${Arr.join(Arr.map(args, (arg) => describe(arg)), ", ")})`)
       return original(...args)
     }
   }

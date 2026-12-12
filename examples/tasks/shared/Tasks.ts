@@ -1,7 +1,7 @@
 // The task list's logic, shared by the Qt and Expo apps. It imports no host:
 // each app finishes it with a view (and, if it likes, messages of its own).
 import { Component, Head, UiSchema } from "effect/ui"
-import { Schema } from "effect"
+import { Array as Arr, Schema } from "effect"
 
 export const Filter = Schema.Literals(["all", "active", "done"])
 export type Filter = typeof Filter.Type
@@ -58,10 +58,10 @@ export const TasksLogic = TasksDef.logic({
       })
     },
     ToggledTask: ($, { id }) =>
-      $.evolve({ tasks: (tasks) => tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }),
-    RemovedTask: ($, { id }) => $.evolve({ tasks: (tasks) => tasks.filter((t) => t.id !== id) }),
+      $.evolve({ tasks: (tasks) => Arr.map(tasks, (t) => (t.id === id ? { ...t, done: !t.done } : t)) }),
+    RemovedTask: ($, { id }) => $.evolve({ tasks: (tasks) => Arr.filter(tasks, (t) => t.id !== id) }),
     ChoseFilter: ($, { filter }) => $.evolve({ filter }),
-    ClearedDone: ($) => $.evolve({ tasks: (tasks) => tasks.filter((t) => !t.done) })
+    ClearedDone: ($) => $.evolve({ tasks: (tasks) => Arr.filter(tasks, (t) => !t.done) })
   },
   head: ({ model }) => [Head.title(`Tasks (${remaining(model)} left)`)]
 })
@@ -69,9 +69,9 @@ export const TasksLogic = TasksDef.logic({
 // Plain functions of the Model, for every view to share.
 
 export const visible = (model: TasksModel): ReadonlyArray<Task> =>
-  model.tasks.filter((t) => model.filter === "all" || (model.filter === "done") === t.done)
+  Arr.filter(model.tasks, (t) => model.filter === "all" || (model.filter === "done") === t.done)
 
-export const remaining = (model: TasksModel): number => model.tasks.filter((t) => !t.done).length
+export const remaining = (model: TasksModel): number => Arr.filter(model.tasks, (t) => !t.done).length
 
 export const summary = (model: TasksModel): string => {
   const left = remaining(model)

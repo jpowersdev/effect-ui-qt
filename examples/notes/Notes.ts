@@ -2,7 +2,7 @@
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
 import { Command, Head, UiSchema } from "effect/ui"
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 import { readFile, writeFile } from "node:fs/promises"
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -111,7 +111,7 @@ const fresh: Pick<NotesModel, "notes" | "selected" | "path" | "dirty"> = {
 }
 
 const edit = (model: NotesModel, f: (note: Note) => Note): Partial<NotesModel> => ({
-  notes: model.notes.map((note, i) => (i === model.selected ? f(note) : note)),
+  notes: Arr.map(model.notes, (note, i) => (i === model.selected ? f(note) : note)),
   dirty: true
 })
 
@@ -159,10 +159,11 @@ export const Notes = Qt.component({
         : saved
     },
     Failed: ($, { error }) => $.evolve({ status: error, afterAnswer: "nothing" }),
-    DroppedFiles: ($, { paths }) => {
-      const path = paths.find((p) => p.endsWith(".json"))
-      return path === undefined ? $.evolve({ status: "Drop a .json notes file to open it" }) : $.run(ReadNotes.make({ path }))
-    },
+    DroppedFiles: ($, { paths }) =>
+      Option.match(Arr.findFirst(paths, (p) => p.endsWith(".json")), {
+        onNone: () => $.evolve({ status: "Drop a .json notes file to open it" }),
+        onSome: (path) => $.run(ReadNotes.make({ path }))
+      }),
     AddedNote: ($) =>
       $.evolve({
         notes: (notes) => [...notes, { title: `Note ${notes.length + 1}`, body: "" }],
@@ -171,7 +172,7 @@ export const Notes = Qt.component({
       }),
     DeletedNote: ($) => {
       if ($.model.selected < 0) return $.model
-      const notes = $.model.notes.filter((_, i) => i !== $.model.selected)
+      const notes = Arr.filter($.model.notes, (_, i) => i !== $.model.selected)
       return $.evolve({ notes, selected: Math.min($.model.selected, notes.length - 1), dirty: true })
     },
     DuplicatedNote: ($) => {
@@ -220,7 +221,7 @@ export const Notes = Qt.component({
       ),
       h.view.style({ flexDirection: "row", flex: 1, padding: 10 }).children(
         h.list.attr("id", "notes").style({ width: 200, marginRight: 10 })
-          .items(model.notes.map((n) => n.title || "Untitled"))
+          .items(Arr.map(model.notes, (n) => n.title || "Untitled"))
           .selectedIndex(model.selected)
           .on("change", ({ index }) => M.SelectedNote({ index }))
           .on("drop", ({ paths }) => M.DroppedFiles({ paths }))

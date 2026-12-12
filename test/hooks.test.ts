@@ -1,7 +1,7 @@
 // The optional Renderer.Host hooks: hot, removeChildren, unmounting.
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
-import { Effect, type Scope } from "effect"
+import { Array as Arr, Effect, type Scope } from "effect"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"
@@ -122,7 +122,7 @@ describe("removeChildren and unmounting", () => {
     Effect.sync(() => {
       const host = QtHost.makeHost()
       const view = host.createElement("view", {}) as QWidget
-      const labels = ["a", "b", "c"].map((text) => {
+      const labels = Arr.map(["a", "b", "c"], (text) => {
         const label = host.createElement("text", {})
         const slot = host.createText(text)
         host.insertBefore(label, slot, undefined)
@@ -130,7 +130,7 @@ describe("removeChildren and unmounting", () => {
         return { label: label as QLabel, slot }
       })
       assert.strictEqual(host.nextOf(labels[0]!.label), labels[1]!.label)
-      host.removeChildren!(view, labels.map((l) => l.label))
+      host.removeChildren!(view, Arr.map(labels, (l) => l.label))
       for (const { label } of labels) {
         assert.isUndefined(host.parentOf(label))
         assert.isFalse(label.isVisible())

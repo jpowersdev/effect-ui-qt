@@ -39,6 +39,7 @@ import {
   QWidget,
   type TextInteractionFlag
 } from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
 import { text } from "./text.ts"
 
@@ -105,7 +106,7 @@ const icon = (node: { setIcon(icon: QIcon): void }, value: unknown) => {
 const iso = (date: QDate): string => date.toString("yyyy-MM-dd")
 
 const toDate = (value: string): QDate => {
-  const [y, m, d] = value.split("-").map(Number)
+  const [y, m, d] = Arr.map(value.split("-"), (part) => Number(part))
   return new QDate(y ?? 2000, m ?? 1, d ?? 1)
 }
 
@@ -495,7 +496,9 @@ export const kinds: Readonly<Record<string, Kind>> = {
         const rows = (value as ReadonlyArray<ReadonlyArray<string>> | undefined) ?? []
         ctx.suppress(() => {
           node.setRowCount(rows.length)
-          rows.forEach((cells, r) => cells.forEach((cell, c) => node.setItem(r, c, owned(new QTableWidgetItem(cell)))))
+          Arr.forEach(rows, (cells, r) =>
+            Arr.forEach(cells, (cell, c) => node.setItem(r, c, owned(new QTableWidgetItem(cell))))
+          )
         })
         ctx.revert(node)
       }

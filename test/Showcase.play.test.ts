@@ -1,7 +1,7 @@
 // Logic tests on `effect/ui`'s TestHost: no Qt widgets involved.
 import { describe, it } from "@effect/vitest"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Effect, Layer } from "effect"
+import { Array as Arr, Effect, Layer } from "effect"
 import { Showcase, SIZES } from "../examples/showcase/Showcase.ts"
 import { QtPlay, TestQtEvents } from "../src/testing/index.ts"
 
@@ -47,7 +47,7 @@ describe("Showcase on TestHost", () => {
       yield* play.expect(Locator.attr("id", "warning")).toBeAbsent()
       if (events.requestClose()) throw new Error("a saved app refused to close")
       yield* play.shortcut("Ctrl+Q")
-      if (!host.actions.some((a) => a._tag === "Quit")) throw new Error("Ctrl+Q didn't quit")
+      if (!Arr.some(host.actions, (a) => a._tag === "Quit")) throw new Error("Ctrl+Q didn't quit")
     }).pipe(Effect.provide(layer)))
 
   it.effect("focuses the field with Ctrl+L through a ref", () =>

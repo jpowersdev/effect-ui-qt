@@ -1,7 +1,7 @@
 // A tour of the widgets beyond the basics: tabs, group boxes, radios, spin
 // boxes, dates, progress, a table, a tree, and pointer and drop events.
 import { UiSchema } from "effect/ui"
-import { Schema } from "effect"
+import { Array as Arr, Schema } from "effect"
 import { Qt } from "../../src/index.ts"
 
 export const SIZES = ["Small", "Medium", "Large"] as const
@@ -103,7 +103,7 @@ export const Gallery = Qt.component({ name: "Gallery", model: GalleryModel, mess
         h.tab.title("Inputs").style({ padding: 12 }).children(
           h.group.title("Size").style({ flexDirection: "row", padding: 8 })
             .children(
-              SIZES.map((size, i) =>
+              Arr.map(SIZES, (size, i) =>
                 h.radio.key(size).style({ marginRight: 16 }).checked(model.size === i)
                   .on("change", () => M.ChoseSize({ index: i })).children(size)
               )
@@ -172,7 +172,7 @@ export const Gallery = Qt.component({ name: "Gallery", model: GalleryModel, mess
                 `${model.clicks} clicks · wheel ${model.wheel} · ${model.hovering ? `at ${model.pointer}` : "outside"}`
               ),
               h.text.attr("id", "dropped").wordWrap(true).style({ marginTop: 8 }).children(
-                model.dropped.length === 0 ? "Nothing dropped yet" : `Dropped: ${model.dropped.join(", ")}`
+                model.dropped.length === 0 ? "Nothing dropped yet" : `Dropped: ${Arr.join(model.dropped, ", ")}`
               )
             )
         )
