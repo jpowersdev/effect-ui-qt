@@ -49,7 +49,8 @@ describe("hot", () => {
       yield* app.click("click")
       assert.strictEqual(label(app), "before 2")
       writeFileSync(url, fixture("after"))
-      assert.strictEqual(yield* Effect.promise(() => QtHot.reload(url)), "swapped")
+      const outcome = yield* Effect.promise(() => QtHot.reload(url))
+      assert.strictEqual(outcome, "swapped")
       yield* app.settle
       assert.strictEqual(label(app), "after 2", "new view, same Model")
       yield* app.click("click")
@@ -63,7 +64,8 @@ describe("hot", () => {
       yield* mountHot(writeFixture(fixture("before")))
       yield* Effect.promise(() => import(url.href))
       writeFileSync(url, "export const SIZES = [2]\n")
-      assert.strictEqual(yield* Effect.promise(() => QtHot.reload(url)), "restart")
+      const outcome = yield* Effect.promise(() => QtHot.reload(url))
+      assert.strictEqual(outcome, "restart")
     }))
 
   it.effect("asks for a restart when the state no longer fits", () =>
@@ -71,7 +73,8 @@ describe("hot", () => {
       const url = writeFixture(fixture("before"))
       const app = yield* mountHot(url)
       writeFileSync(url, fixture("after", "Schema.String"))
-      assert.strictEqual(yield* Effect.promise(() => QtHot.reload(url)), "restart")
+      const outcome = yield* Effect.promise(() => QtHot.reload(url))
+      assert.strictEqual(outcome, "restart")
       yield* app.settle
       assert.strictEqual(label(app), "before 0", "the running code is kept")
     }))
@@ -85,7 +88,8 @@ describe("hot", () => {
       yield* QtHot.watch([dir], { onReload: (_file, outcome) => Deferred.doneUnsafe(reloaded, Effect.succeed(outcome)) })
       yield* Effect.sleep("50 millis")
       writeFileSync(url, fixture("watched"))
-      assert.strictEqual(yield* Deferred.await(reloaded), "swapped")
+      const outcome = yield* Deferred.await(reloaded)
+      assert.strictEqual(outcome, "swapped")
       yield* app.settle
       assert.strictEqual(label(app), "watched 0")
     }))

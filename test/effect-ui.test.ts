@@ -43,7 +43,7 @@ describe("Query on real widgets", () => {
       yield* Deferred.succeed(gate, undefined)
       yield* app.settle
       assert.deepStrictEqual(app.texts(), ["Hello, Qt"])
-    }).pipe(Effect.provide(GetGreeting.toLayer(({ name }) => Effect.as(Deferred.await(gate), `Hello, ${name}`))))
+    }).pipe(Effect.provide(GetGreeting.toLayer(({ name }) => Deferred.await(gate).pipe(Effect.as(`Hello, ${name}`)))))
   })
 })
 
