@@ -74,6 +74,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import { observe } from "../internal/heard.ts"
+import * as Text from "../internal/text.ts"
 import * as Qt from "../Qt.ts"
 import type * as QtHost from "../QtHost.ts"
 import * as QtSubscription from "../QtSubscription.ts"
@@ -371,7 +372,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
         const element = field(action, "type", target)
         if (target !== undefined && focus.focus(element, (el, event) => action.send(el, event, {}))) yield
         for (const ch of text) {
-          const value = String(element.props.value ?? "") + ch
+          const value = Text.text(element.props.value) + ch
           edit(action, element, value)
           yield
         }
@@ -384,7 +385,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
       driver.step("pressEnter", (action) => {
         const element = field(action, "pressEnter", undefined)
         if (element.tag !== "input") throw new Error(`QtPlay.pressEnter: ${describe(element)} isn't an <input>`)
-        action.send(element, "enter", { value: String(element.props.value ?? "") })
+        action.send(element, "enter", { value: Text.text(element.props.value) })
       }),
     pressKey: (key: string, details?: KeyDetails) =>
       driver.step("pressKey", (action) => {
@@ -486,11 +487,11 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
             return value === expected ? undefined : `its value is ${JSON.stringify(value)}`
           }),
         toBeChecked: (expected = true) =>
-          one((node) => (node.props?.checked === true) === expected ? undefined : `its checked is ${node.props?.checked}`),
+          one((node) => (node.props?.checked === true) === expected ? undefined : `its checked is ${String(node.props?.checked)}`),
         toHaveSelectedIndex: (expected: number) =>
           one((node) => {
             const index = node.props?.selectedIndex ?? 0
-            return index === expected ? undefined : `its selected index is ${index}`
+            return index === expected ? undefined : `its selected index is ${Text.text(index)}`
           }),
         toBeFocused: (expected = true) =>
           one((node) => {

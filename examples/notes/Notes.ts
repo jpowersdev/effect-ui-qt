@@ -23,7 +23,7 @@ export const NotesModel = Schema.Struct({
   about: Schema.Boolean,
   status: Schema.String,
   // What to do once the user has answered "save changes?".
-  then: Schema.Literals(["nothing", "new", "open", "quit"])
+  afterAnswer: Schema.Literals(["nothing", "new", "open", "quit"])
 })
 export type NotesModel = typeof NotesModel.Type
 
@@ -120,45 +120,45 @@ export const Notes = Qt.component({
   model: NotesModel,
   message: NotesMessage
 }).make({
-  init: () => ({ ...fresh, about: false, status: "Ready", then: "nothing" as const }),
+  init: () => ({ ...fresh, about: false, status: "Ready", afterAnswer: "nothing" as const }),
   update: {
-    PressedNew: ($) => $.model.dirty ? $.evolve({ then: "new" }).run(askUnsaved) : $.evolve({ ...fresh, status: "New notes" }),
-    PressedOpen: ($) => $.model.dirty ? $.evolve({ then: "open" }).run(askUnsaved) : $.run(openDialog),
+    PressedNew: ($) => $.model.dirty ? $.evolve({ afterAnswer: "new" }).run(askUnsaved) : $.evolve({ ...fresh, status: "New notes" }),
+    PressedOpen: ($) => $.model.dirty ? $.evolve({ afterAnswer: "open" }).run(askUnsaved) : $.run(openDialog),
     PressedSave: ($) =>
       $.model.path === "" ? $.run(saveDialog) : $.run(WriteNotes.make({ path: $.model.path, notes: $.model.notes })),
     PressedSaveAs: ($) => $.run(saveDialog),
-    PressedQuit: ($) => $.model.dirty ? $.evolve({ then: "quit" }).run(askUnsaved) : $.run(QtCommand.quit()),
-    RequestedClose: ($) => $.evolve({ then: "quit" }).run(askUnsaved),
+    PressedQuit: ($) => $.model.dirty ? $.evolve({ afterAnswer: "quit" }).run(askUnsaved) : $.run(QtCommand.quit()),
+    RequestedClose: ($) => $.evolve({ afterAnswer: "quit" }).run(askUnsaved),
     AnsweredUnsaved: ($, { choice }) => {
-      const then = $.model.then
-      if (choice === "Cancel" || choice === "none") return $.evolve({ then: "nothing" })
+      const afterAnswer = $.model.afterAnswer
+      if (choice === "Cancel" || choice === "none") return $.evolve({ afterAnswer: "nothing" })
       if (choice === "Save") return $.run($.model.path === "" ? saveDialog : WriteNotes.make({ path: $.model.path, notes: $.model.notes }))
       // Discard
-      const next = $.evolve({ dirty: false, then: "nothing" })
-      return then === "quit"
+      const next = $.evolve({ dirty: false, afterAnswer: "nothing" })
+      return afterAnswer === "quit"
         ? next.run(QtCommand.quit())
-        : then === "open"
+        : afterAnswer === "open"
         ? next.run(openDialog)
-        : $.evolve({ ...fresh, status: "New notes", then: "nothing" })
+        : $.evolve({ ...fresh, status: "New notes", afterAnswer: "nothing" })
     },
     ChoseOpenPath: ($, { path }) => $.run(ReadNotes.make({ path })),
     ChoseSavePath: ($, { path }) => $.run(WriteNotes.make({ path, notes: $.model.notes })),
-    Cancelled: ($) => $.evolve({ then: "nothing" }),
+    Cancelled: ($) => $.evolve({ afterAnswer: "nothing" }),
     Loaded: ($, { notes, path }) =>
       $.evolve({ notes, path, selected: notes.length > 0 ? 0 : -1, dirty: false, status: `Opened ${basename(path)}` }),
     Saved: ($, { path }) => {
       const saved = $.evolve({ path, dirty: false, status: `Saved ${basename(path)}` })
       // A save the user asked for on the way to something else carries on.
-      const then = $.model.then
-      return then === "quit"
+      const afterAnswer = $.model.afterAnswer
+      return afterAnswer === "quit"
         ? saved.run(QtCommand.quit())
-        : then === "open"
-        ? saved.evolve({ then: "nothing" }).run(openDialog)
-        : then === "new"
-        ? $.evolve({ ...fresh, status: "New notes", then: "nothing" })
+        : afterAnswer === "open"
+        ? saved.evolve({ afterAnswer: "nothing" }).run(openDialog)
+        : afterAnswer === "new"
+        ? $.evolve({ ...fresh, status: "New notes", afterAnswer: "nothing" })
         : saved
     },
-    Failed: ($, { error }) => $.evolve({ status: error, then: "nothing" }),
+    Failed: ($, { error }) => $.evolve({ status: error, afterAnswer: "nothing" }),
     DroppedFiles: ($, { paths }) => {
       const path = paths.find((p) => p.endsWith(".json"))
       return path === undefined ? $.evolve({ status: "Drop a .json notes file to open it" }) : $.run(ReadNotes.make({ path }))

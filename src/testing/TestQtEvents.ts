@@ -11,6 +11,7 @@
  * @since 0.1.0
  */
 import type * as NG from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -142,7 +143,8 @@ export const make = (): QtSubscription.GlobalEvents & TestQtEvents => {
     const preventDefault = () => {
       prevented = true
     }
-    for (const entry of [...listeners]) {
+    // A copy: a listener may remove itself.
+    for (const entry of Arr.fromIterable(listeners)) {
       if (entry.event !== event || !listeners.has(entry)) continue
       entry.listener({ ...defaults[event], ...partial, defaultPrevented: prevented }, preventDefault)
     }
