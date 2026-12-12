@@ -196,12 +196,12 @@ export interface MakeHostOptions {
  * @category constructors
  * @since 0.1.0
  */
-export const makeHost = (options?: MakeHostOptions | undefined): Renderer.Host<HostNode> => {
+export const makeHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
   const host = makeUntracedHost(options)
   return process.env.QT_HOST_TRACE === undefined ? host : traced(host)
 }
 
-const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<HostNode> => {
+const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
   // The renderer reads structure back (`parentOf`, `nextOf`), so the host
   // keeps the tree itself: Qt only sees widgets, and NodeGui can't list a
   // layout's children.
@@ -371,7 +371,7 @@ const makeUntracedHost = (options?: MakeHostOptions | undefined): Renderer.Host<
     name: string,
     payload: unknown,
     bubbles = false,
-    prevent?: (() => void) | undefined
+    prevent?: (() => void)
   ): boolean => {
     const found = bubbles ? along(node) : [events.get(node)]
     for (const entry of found) {
@@ -1164,7 +1164,7 @@ const quitting = new WeakSet<QMainWindow>()
  * @category constructors
  * @since 0.1.0
  */
-export const openWindow = (options?: WindowOptions | undefined): Effect.Effect<Window, never, Scope.Scope> =>
+export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.gen(function*() {
       const closed = yield* Deferred.make<void>()
@@ -1219,7 +1219,7 @@ export interface WindowServicesOptions {
  */
 export const windowServices = (
   { closed, root, window }: Window,
-  options?: WindowServicesOptions | undefined
+  options?: WindowServicesOptions
 ): Context.Context<Qt.Host> => {
   const listeners = new Map<string, Set<Listener>>()
   const done = () => Deferred.doneUnsafe(closed, Exit.void)
@@ -1368,7 +1368,7 @@ export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui
  * @since 0.1.0
  */
 export const layer = (
-  options?: WindowOptions | undefined
+  options?: WindowOptions
 ): Layer.Layer<Renderer.Renderer | Qt.Host | Root> =>
   Layer.effectContext(
     Effect.map(openWindow(options), (win) => {
@@ -1461,7 +1461,7 @@ export type QtRoot<V> = [Renderer.HostOf<V>] extends [Qt.Host] ? unknown
 export const run = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RF = never, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtRoot<V>,
   props: Component.PropsInput<Props, never, RP>,
-  options?: MountOptions<V, RF, Events> | undefined
+  options?: MountOptions<V, RF, Events>
 ): Effect.Effect<void, never, Exclude<R | RF | RP, Qt.Host>> =>
   Effect.scoped(
     Effect.gen(function*() {

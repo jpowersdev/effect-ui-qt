@@ -39,7 +39,7 @@ export const fileDialog = (
   parent: QWidget,
   options: Qt.FileDialogOptions,
   signal: AbortSignal,
-  onDialog?: OnDialog | undefined
+  onDialog?: OnDialog
 ): Promise<ReadonlyArray<string>> =>
   new Promise((resolve) => {
     const dialog = new QFileDialog(parent, options.title ?? "", options.directory ?? "", options.filter ?? "")
@@ -75,7 +75,7 @@ export const messageBox = (
   parent: QWidget,
   options: Qt.MessageBoxOptions,
   signal: AbortSignal,
-  onDialog?: OnDialog | undefined
+  onDialog?: OnDialog
 ): Promise<number | undefined> =>
   new Promise((resolve) => {
     const box = new QMessageBox(parent)

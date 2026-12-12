@@ -121,7 +121,7 @@ const invoke = <Msg, Payload>(handler: View.Handler<Msg, Payload>, payload: Payl
 const listenFor = <K extends keyof WindowEvents, Msg>(
   event: K,
   handler: View.Handler<Msg, GlobalPayload<WindowEvents[K]>>,
-  options?: View.EventOptions | undefined
+  options?: View.EventOptions
 ): Subscription.Subscription<Msg> =>
   Subscription.direct<Declared, Msg>(
     "@jpowersdev/effect-ui-qt/window",
@@ -166,7 +166,7 @@ const listenFor = <K extends keyof WindowEvents, Msg>(
  */
 export const onKeyPress = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<Qt.KeyPayload>>,
-  options?: View.EventOptions | undefined
+  options?: View.EventOptions
 ): Subscription.Subscription<Msg> => listenFor("keypress", handler, options)
 
 /**
@@ -215,7 +215,7 @@ export const onActivationChange = <Msg>(
  */
 export const onCloseRequested = <Msg>(
   handler: View.Handler<Msg, GlobalPayload<ClosePayload>>,
-  options?: View.EventOptions | undefined
+  options?: View.EventOptions
 ): Subscription.Subscription<Msg> =>
   listenFor("close", handler, { ...options, preventDefault: options?.preventDefault ?? true })
 
