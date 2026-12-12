@@ -133,8 +133,8 @@ export const keyCode = (name: string): number => {
 export const modifierBits = (
   flags: { readonly ctrl?: boolean | undefined; readonly shift?: boolean | undefined; readonly alt?: boolean | undefined; readonly meta?: boolean | undefined }
 ): number =>
-  (flags.ctrl ? Modifier.ctrl : 0) | (flags.shift ? Modifier.shift : 0) | (flags.alt ? Modifier.alt : 0) |
-  (flags.meta ? Modifier.meta : 0)
+  (flags.ctrl === true ? Modifier.ctrl : 0) | (flags.shift === true ? Modifier.shift : 0) | (flags.alt === true ? Modifier.alt : 0) |
+  (flags.meta === true ? Modifier.meta : 0)
 
 /**
  * Builds a key payload from a `QKeyEvent`'s key code, modifier bits, text and
