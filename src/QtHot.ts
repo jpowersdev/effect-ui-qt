@@ -22,8 +22,10 @@
  * @stability experimental
  * @since 0.1.0
  */
+import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Component from "effect/ui/Component"
 import { existsSync, watch as watchFiles } from "node:fs"
@@ -125,7 +127,7 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
   const next: Exports = await import(`${url}?hot=${++generation}`)
   // Offer only components: the hook declines any other export that changed,
   // and a re-import makes a new copy of every export.
-  const names = [...new Set([...Object.keys(first), ...Object.keys(next)])].filter((name) =>
+  const names = Arr.filter(Arr.union(Rec.keys(first), Rec.keys(next)), (name) =>
     Component.isComponent(first[name]) || Component.isComponent(next[name])
   )
   if (names.length === 0) return "restart"
@@ -161,7 +163,7 @@ export const watch = (
       const report = options?.onReload ?? log
       const pending = new Map<string, ReturnType<typeof setTimeout>>()
       const onChange = (file: string) => {
-        if (!extensions.some((ext) => file.endsWith(ext))) return
+        if (!Arr.some(extensions, (ext) => file.endsWith(ext))) return
         // Editors' and tools' temporary files (`.#Main.ts`, `.!123!Main.ts`).
         if (basename(file).startsWith(".")) return
         // Editors write a file in several steps: settle first.

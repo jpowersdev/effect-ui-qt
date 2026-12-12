@@ -1,7 +1,7 @@
 // Effect UI's host-agnostic Query and RouterStack, on real Qt widgets.
 import { Command, Head, Query, Route, Router, RouterStack, UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
-import { Deferred, Effect, Schema } from "effect"
+import { Array as Arr, Deferred, Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Qt } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
@@ -122,7 +122,7 @@ describe("RouterStack on real widgets", () => {
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Tracker, RouterStack.props(IssueRoute))
       assert.deepStrictEqual(app.texts(), ["Back", "#1 Crash on start", "#2 Slow search"])
-      const issue = (text: string) => app.widgets().find((w) => w.isVisible() && (w as any).text?.() === text)!
+      const issue = (text: string) => Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w.isVisible() && (w as any).text?.() === text))
       const list = issue("#2 Slow search")
       yield* app.click(list)
       assert.deepStrictEqual(app.texts(), ["Back", "Issue #2"])

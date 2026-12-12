@@ -5,6 +5,8 @@
  * @stability experimental
  * @since 0.1.0
  */
+import * as Arr from "effect/Array"
+import * as Rec from "effect/Record"
 import type * as Qt from "./Qt.ts"
 
 const named: Readonly<Record<number, string>> = {
@@ -83,8 +85,8 @@ export const keyName = (code: number): string => {
   return `0x${code.toString(16)}`
 }
 
-const codes: Readonly<Record<string, number>> = Object.fromEntries(
-  Object.entries(named).map(([code, name]) => [name, Number(code)])
+const codes: Readonly<Record<string, number>> = Rec.fromEntries(
+  Arr.map(Rec.toEntries(named), ([code, name]) => [name, Number(code)] as const)
 )
 
 /**

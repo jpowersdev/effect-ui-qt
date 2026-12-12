@@ -4,6 +4,7 @@
  * Plasma, Qt shows KDE's own file dialog.
  */
 import { type QDialog, QFileDialog, QMessageBox, QPushButton, type QWidget, WidgetEventTypes } from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
 
 // QFileDialog::FileMode, QFileDialog::AcceptMode, QFileDialog::ShowDirsOnly.
@@ -98,11 +99,11 @@ export const messageBox = (
       settle(undefined)
       box.done(0)
     }
-    const made = options.buttons.map((label, i, all) => {
+    const made = Arr.map(options.buttons, (label, i) => {
       const button = new QPushButton()
       button.setText(label)
       // The first accepts (Enter); with two or more, the last cancels (Escape).
-      const role = i === 0 ? AcceptRole : i === all.length - 1 ? RejectRole : ActionRole
+      const role = i === 0 ? AcceptRole : i === options.buttons.length - 1 ? RejectRole : ActionRole
       box.addButton(button, role)
       button.addEventListener("clicked", () => settle(i))
       return button

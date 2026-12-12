@@ -12,7 +12,7 @@ import {
   QTabWidget,
   QTreeWidget
 } from "@nodegui/nodegui"
-import { Effect, Layer } from "effect"
+import { Array as Arr, Effect, Layer, Option } from "effect"
 import { Gallery } from "../examples/gallery/Gallery.ts"
 import { QtPlay, QtTest, TestQtEvents } from "../src/testing/index.ts"
 
@@ -61,7 +61,7 @@ describe("Gallery on real widgets", () => {
   it.effect("lays out tabs and groups, and drives every input", () =>
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Gallery, {}, { width: 680, height: 420 })
-      const tabs = app.widgets().find((w) => w instanceof QTabWidget) as QTabWidget
+      const tabs = Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QTabWidget)) as QTabWidget
       assert.strictEqual(tabs.currentIndex(), 0)
       // The group box's title sits above its radios, not over them.
       const group = app.find("Size")
@@ -71,21 +71,21 @@ describe("Gallery on real widgets", () => {
       yield* app.click("Large")
       assert.isTrue((app.find("Large") as QRadioButton).isChecked())
       assert.isFalse((app.find("Medium") as QRadioButton).isChecked(), "the Model turned Medium off")
-      const [quantity] = app.widgets().filter((w) => w instanceof QSpinBox)
+      const [quantity] = Arr.filter(app.widgets(), (w) => w instanceof QSpinBox)
       yield* app.slide(quantity!, 5)
-      const price = app.widgets().find((w) => w instanceof QDoubleSpinBox) as QDoubleSpinBox
+      const price = Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QDoubleSpinBox)) as QDoubleSpinBox
       yield* app.slide(price, 2.25)
-      yield* app.setDate(app.widgets().find((w) => w instanceof QDateEdit)!, "2027-03-04")
+      yield* app.setDate(Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QDateEdit)), "2027-03-04")
       assert.strictEqual(text(app, "#summary"), "5 × Large at €2.25 = €11.25, delivered 2027-03-04")
-      const [slider] = app.widgets().filter((w) => w.constructor.name === "QSlider")
+      const [slider] = Arr.filter(app.widgets(), (w) => w.constructor.name === "QSlider")
       yield* app.slide(slider!, 75)
-      assert.strictEqual((app.widgets().find((w) => w instanceof QProgressBar) as QProgressBar).value(), 75)
+      assert.strictEqual((Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QProgressBar)) as QProgressBar).value(), 75)
     }))
 
   it.effect("switches tabs, and picks table rows and tree nodes", () =>
     Effect.gen(function*() {
       const app = yield* QtTest.mount(Gallery, {}, { width: 680, height: 420 })
-      const tabs = app.widgets().find((w) => w instanceof QTabWidget) as QTabWidget
+      const tabs = Option.getOrThrow(Arr.findFirst(app.widgets(), (w) => w instanceof QTabWidget)) as QTabWidget
       yield* app.pick(tabs, 1)
       assert.strictEqual(app.root.model()?.tab, 1)
       const table = app.find("#files") as QTableWidget

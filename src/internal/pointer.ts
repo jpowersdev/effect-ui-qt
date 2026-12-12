@@ -15,6 +15,7 @@ import {
   type QWidget,
   WidgetEventTypes
 } from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
 
@@ -168,7 +169,9 @@ const wireDrops = (node: QWidget, names: Set<string>, fire: Fire): void => {
     if (event === undefined) return
     const mime = event.mimeData()
     const at = event.pos()
-    const paths = mime.hasUrls() ? mime.urls().filter((url) => url.isLocalFile()).map((url) => url.toLocalFile()) : []
+    const paths = mime.hasUrls()
+      ? Arr.map(Arr.filter(mime.urls(), (url) => url.isLocalFile()), (url) => url.toLocalFile())
+      : []
     fire(node, "drop", { x: at.x, y: at.y, paths, text: mime.hasText() ? mime.text() : "" })
   })
 }

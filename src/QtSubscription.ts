@@ -15,8 +15,10 @@
  */
 import * as Subscription from "effect/ui/Subscription"
 import type * as View from "effect/ui/View"
+import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Option from "effect/Option"
 import { hear } from "./internal/heard.ts"
 import type * as Qt from "./Qt.ts"
 
@@ -268,17 +270,17 @@ export const shortcuts = <const Rows extends ReadonlyArray<Shortcut<unknown>>>(
 ): Subscription.Subscription<Rows[number]["message"]> =>
   Subscription.direct<Rows, Rows[number]["message"]>(
     "@jpowersdev/effect-ui-qt/shortcuts",
-    table.map((row) => row.keys),
+    Arr.map(table, (row) => row.keys),
     table,
     (context, { emit, enter, fail }) => {
       const events = Context.get(context, GlobalEvents)
-      const offs = table.map(({ keys }) =>
+      const offs = Arr.map(table, ({ keys }) =>
         events.shortcut(keys, () =>
           enter((latest) => {
             try {
-              const row = latest.find((r) => r.keys === keys)
-              hear(row !== undefined)
-              if (row !== undefined) emit(row.message)
+              const row = Arr.findFirst(latest, (r) => r.keys === keys)
+              hear(Option.isSome(row))
+              if (Option.isSome(row)) emit(row.value.message)
             } catch (error) {
               fail(Cause.die(error))
             }

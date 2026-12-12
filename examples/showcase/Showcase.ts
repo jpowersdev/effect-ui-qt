@@ -1,5 +1,5 @@
 import { Component, Head, UiSchema } from "effect/ui"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 // -- a child with its own state, kept while its tab is hidden ----------------
@@ -120,7 +120,7 @@ export const Showcase = Qt.component({
     Measured: ($, { text }) => $.evolve({ status: text }),
     PressedCopy: ($) =>
       $.evolve({ status: `Copied ${$.model.items.length} items` }).run(
-        QtCommand.writeClipboardText($.model.items.join("\n"))
+        QtCommand.writeClipboardText(Arr.join($.model.items, "\n"))
       ),
     PressedSave: ($) => $.evolve({ saved: true, closeRefused: false, status: "Saved" }),
     PressedQuit: ($) => $.run(QtCommand.quit()),
@@ -155,7 +155,7 @@ export const Showcase = Qt.component({
           h.button.enabled(model.draft.trim() !== "").on("clicked", M.AddedItem()).children("Add")
         ),
         h.scrollView.ref(listRef).style({ flex: 1, marginTop: 8, minHeight: 90, padding: 6 }).children(
-          model.items.map((item, i) => h.text.key(`${i}:${item}`).style({ paddingVertical: 3 }).children(`${i + 1}. ${item}`))
+          Arr.map(model.items, (item, i) => h.text.key(`${i}:${item}`).style({ paddingVertical: 3 }).children(`${i + 1}. ${item}`))
         ),
         h.view.style({ flexDirection: "row", marginTop: 8 }).children(
           h.button.style({ marginRight: 6 }).on("clicked", M.PressedScrollToEnd()).children("Scroll to end"),
