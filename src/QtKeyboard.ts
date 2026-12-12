@@ -132,9 +132,15 @@ export const keyCode = (name: string): number => {
  * @since 0.1.0
  */
 export const modifierBits = (
-  flags: { readonly ctrl?: boolean | undefined; readonly shift?: boolean | undefined; readonly alt?: boolean | undefined; readonly meta?: boolean | undefined }
+  flags: {
+    readonly ctrl?: boolean | undefined
+    readonly shift?: boolean | undefined
+    readonly alt?: boolean | undefined
+    readonly meta?: boolean | undefined
+  }
 ): number =>
-  (flags.ctrl === true ? Modifier.ctrl : 0) | (flags.shift === true ? Modifier.shift : 0) | (flags.alt === true ? Modifier.alt : 0) |
+  (flags.ctrl === true ? Modifier.ctrl : 0) | (flags.shift === true ? Modifier.shift : 0) |
+  (flags.alt === true ? Modifier.alt : 0) |
   (flags.meta === true ? Modifier.meta : 0)
 
 /**
@@ -241,21 +247,22 @@ export interface Binding<Msg> {
  * @category combinators
  * @since 0.1.0
  */
-export const match = <const Rows extends ReadonlyArray<Binding<unknown>>>(table: Rows) =>
-(key: Qt.KeyPayload & { readonly defaultPrevented?: boolean }): Rows[number]["message"] | undefined => {
-  if (key.defaultPrevented === true) return undefined
-  for (const row of table) {
-    if (
-      row.key === key.key &&
-      key.ctrl === (row.ctrl ?? false) &&
-      key.alt === (row.alt ?? false) &&
-      key.meta === (row.meta ?? false) &&
-      (row.shift === undefined || key.shift === row.shift) &&
-      (!key.editable || row.whileTyping === true) &&
-      (!key.repeat || row.repeat === true)
-    ) {
-      return row.message as Rows[number]["message"]
+export const match =
+  <const Rows extends ReadonlyArray<Binding<unknown>>>(table: Rows) =>
+  (key: Qt.KeyPayload & { readonly defaultPrevented?: boolean }): Rows[number]["message"] | undefined => {
+    if (key.defaultPrevented === true) return undefined
+    for (const row of table) {
+      if (
+        row.key === key.key &&
+        key.ctrl === (row.ctrl ?? false) &&
+        key.alt === (row.alt ?? false) &&
+        key.meta === (row.meta ?? false) &&
+        (row.shift === undefined || key.shift === row.shift) &&
+        (!key.editable || row.whileTyping === true) &&
+        (!key.repeat || row.repeat === true)
+      ) {
+        return row.message as Rows[number]["message"]
+      }
     }
+    return undefined
   }
-  return undefined
-}

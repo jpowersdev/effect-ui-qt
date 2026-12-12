@@ -1,8 +1,8 @@
 // A small notes app: a menu bar with shortcuts, file dialogs, notes saved as
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
-import { Command, Head, UiSchema } from "effect/ui"
 import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
+import { Command, Head, UiSchema } from "effect/ui"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { readFile, writeFile } from "node:fs/promises"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
@@ -133,7 +133,8 @@ export const Notes = Qt.component({
 }).make({
   init: () => ({ ...fresh, about: false, status: "Ready", afterAnswer: "nothing" as const }),
   update: {
-    PressedNew: ($) => $.model.dirty ? $.evolve({ afterAnswer: "new" }).run(askUnsaved) : $.evolve({ ...fresh, status: "New notes" }),
+    PressedNew: ($) =>
+      $.model.dirty ? $.evolve({ afterAnswer: "new" }).run(askUnsaved) : $.evolve({ ...fresh, status: "New notes" }),
     PressedOpen: ($) => $.model.dirty ? $.evolve({ afterAnswer: "open" }).run(askUnsaved) : $.run(openDialog),
     PressedSave: ($) =>
       $.model.path === "" ? $.run(saveDialog) : $.run(WriteNotes.make({ path: $.model.path, notes: $.model.notes })),
@@ -143,7 +144,9 @@ export const Notes = Qt.component({
     AnsweredUnsaved: ($, { choice }) => {
       const afterAnswer = $.model.afterAnswer
       if (choice === "Cancel" || choice === "none") return $.evolve({ afterAnswer: "nothing" })
-      if (choice === "Save") return $.run($.model.path === "" ? saveDialog : WriteNotes.make({ path: $.model.path, notes: $.model.notes }))
+      if (choice === "Save") {
+        return $.run($.model.path === "" ? saveDialog : WriteNotes.make({ path: $.model.path, notes: $.model.notes }))
+      }
       // Discard
       const next = $.evolve({ dirty: false, afterAnswer: "nothing" })
       return afterAnswer === "quit"
@@ -252,7 +255,11 @@ export const Notes = Qt.component({
             .on("input", ({ value }) => M.EditedBody({ value }))
         )
       ),
-      h.text.attr("id", "status").style({ paddingHorizontal: 10, paddingBottom: 6, color: Qt.palette("placeholder-text") })
+      h.text.attr("id", "status").style({
+        paddingHorizontal: 10,
+        paddingBottom: 6,
+        color: Qt.palette("placeholder-text")
+      })
         .children(`${model.notes.length} notes · ${model.status}`),
       h.trayIcon.icon(icon).tooltip("Notes").on("activated", M.ActivatedTray()).children(
         h.menu.children(h.action.on("triggered", M.PressedQuit()).children("Quit Notes"))

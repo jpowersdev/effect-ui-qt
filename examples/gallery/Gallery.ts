@@ -1,7 +1,7 @@
 // A tour of the widgets beyond the basics: tabs, group boxes, radios, spin
 // boxes, dates, progress, a table, a tree, and pointer and drop events.
-import { UiSchema } from "effect/ui"
 import { Array as Arr, Schema } from "effect"
+import { UiSchema } from "effect/ui"
 import { Qt } from "../../src/index.ts"
 
 export const SIZES = ["Small", "Medium", "Large"] as const
@@ -105,15 +105,16 @@ export const Gallery = Qt.component({ name: "Gallery", model: GalleryModel, mess
             .children(
               Arr.map(SIZES, (size, i) =>
                 h.radio.key(size).style({ marginRight: 16 }).checked(model.size === i)
-                  .on("change", () => M.ChoseSize({ index: i })).children(size)
-              )
+                  .on("change", () => M.ChoseSize({ index: i })).children(size))
             ),
           h.view.style({ flexDirection: "row", alignItems: "center", marginTop: 12 }).children(
             label(h, "Quantity"),
             h.spinBox.attr("id", "quantity").style({ width: 100 }).range(1, 99).value(model.quantity)
               .on("change", ({ value }) => M.SetQuantity({ value })),
             h.text.style({ width: 60, marginLeft: 20 }).children("Price"),
-            h.spinBox.attr("id", "price").decimals(2).prefix("€ ").step(0.5).range(0, 1000).style({ width: 110 }).value(model.price)
+            h.spinBox.attr("id", "price").decimals(2).prefix("€ ").step(0.5).range(0, 1000).style({ width: 110 }).value(
+              model.price
+            )
               .on("change", ({ value }) => M.SetPrice({ value }))
           ),
           h.view.style({ flexDirection: "row", alignItems: "center", marginTop: 12 }).children(

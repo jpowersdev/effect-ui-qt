@@ -86,7 +86,9 @@ describe("hot", () => {
       const url = writeFixture(fixture("before"))
       const app = yield* mountHot(url)
       const reloaded = yield* Deferred.make<QtHot.Outcome>()
-      yield* QtHot.watch([dir], { onReload: (_file, outcome) => Deferred.doneUnsafe(reloaded, Effect.succeed(outcome)) })
+      yield* QtHot.watch([dir], {
+        onReload: (_file, outcome) => Deferred.doneUnsafe(reloaded, Effect.succeed(outcome))
+      })
       yield* Effect.sleep("50 millis")
       writeFileSync(url, fixture("watched"))
       const outcome = yield* Deferred.await(reloaded)

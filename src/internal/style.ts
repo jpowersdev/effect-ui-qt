@@ -208,7 +208,8 @@ const declaration = /(?:^|[;{\s])(-?[a-zA-Z][a-zA-Z-]*)\s*:/g
 export const prefixedProperties = (css: string): ReadonlySet<string> => {
   const found = new Set<string>()
   for (const [, name] of Str.matchAll(css, declaration)) {
-    const property = prefixed[name!] ?? (Str.startsWith(name!, "qproperty-y") ? Str.slice(name!, "qproperty-".length) : undefined)
+    const property = prefixed[name!] ??
+      (Str.startsWith(name!, "qproperty-y") ? Str.slice(name!, "qproperty-".length) : undefined)
     if (property !== undefined && property in prefixedDefaults) found.add(property)
   }
   return found

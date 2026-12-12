@@ -14,7 +14,10 @@ export default defineConfig({
   options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: "error" },
   rules: {
     ...Record.fromEntries(
-      Arr.flatMap(effect, (preset) => Arr.map(Record.keys<string, unknown>(preset.rules ?? {}), (rule) => [rule, "error"] as const))
+      Arr.flatMap(
+        effect,
+        (preset) => Arr.map(Record.keys<string, unknown>(preset.rules ?? {}), (rule) => [rule, "error"] as const)
+      )
     ),
     // As in Effect's own repository: these warn an app that it depends on an
     // API that may break. This package is built on `effect/ui`, which is

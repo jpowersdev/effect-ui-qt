@@ -12,14 +12,14 @@
  * @stability experimental
  * @since 0.1.0
  */
-import * as Command from "effect/ui/Command"
-import * as Component from "effect/ui/Component"
-import * as Renderer from "effect/ui/Renderer"
 import type * as NG from "@nodegui/nodegui"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as Command from "effect/ui/Command"
+import * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
 import * as Qt from "./Qt.ts"
 
 /**
@@ -243,8 +243,7 @@ export const scrollBy = <N extends NG.QScrollArea, Msg>(
   ref: Renderer.Ref<N>,
   delta: Qt.ScrollPosition,
   f: (result: Found) => Msg
-): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> =>
-  Command.map(ScrollBy.make({ ref, delta }), f)
+): Command.Mapped<Command.Issued<Found, never, Found, "Effect">, Msg> => Command.map(ScrollBy.make({ ref, delta }), f)
 
 /**
  * Measures the widget named by `ref`: its bounds in pixels, relative to the
@@ -488,5 +487,6 @@ export const messageBox = <const Buttons extends ReadonlyArray<string>, Msg>(
 ): Command.Mapped<Command.Issued<Option.Option<number>, never, Option.Option<number>, "Effect">, Msg> =>
   Command.map(
     MessageBox.make({ options }),
-    (index) => f(Option.flatMap(index, (i) => Option.fromUndefinedOr(options.buttons[i] as Buttons[number] | undefined)))
+    (index) =>
+      f(Option.flatMap(index, (i) => Option.fromUndefinedOr(options.buttons[i] as Buttons[number] | undefined)))
   )

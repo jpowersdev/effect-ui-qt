@@ -132,8 +132,9 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
   const next: Exports = await import(`${url}?hot=${++generation}`)
   // Offer only components: the hook declines any other export that changed,
   // and a re-import makes a new copy of every export.
-  const names = Arr.filter(Arr.union(Rec.keys(first), Rec.keys(next)), (name) =>
-    Component.isComponent(first[name]) || Component.isComponent(next[name])
+  const names = Arr.filter(
+    Arr.union(Rec.keys(first), Rec.keys(next)),
+    (name) => Component.isComponent(first[name]) || Component.isComponent(next[name])
   )
   if (names.length === 0) return "restart"
   return swap(first, next, names) ? "swapped" : "restart"

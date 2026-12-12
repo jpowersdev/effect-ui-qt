@@ -16,7 +16,10 @@ export default defineConfig({
   // Examples import the package by name, as an app does; serve it from src/.
   resolve: {
     alias: [
-      { find: /^@jpowersdev\/effect-ui-qt\/testing$/, replacement: new URL("src/testing/index.ts", import.meta.url).pathname },
+      {
+        find: /^@jpowersdev\/effect-ui-qt\/testing$/,
+        replacement: new URL("src/testing/index.ts", import.meta.url).pathname
+      },
       { find: /^@jpowersdev\/effect-ui-qt$/, replacement: new URL("src/index.ts", import.meta.url).pathname }
     ]
   },

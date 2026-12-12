@@ -99,18 +99,21 @@ const urlOf = (moduleName: string, apiName: string): string | undefined => {
 // Links code spans that name an export: `match` in its own module, and
 // `QtSubscription.shortcuts` or `QtSubscription` anywhere.
 const link = (text: string, moduleName: string): string =>
-  text.replace(/(?<!\[)`([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?`(?!\])/g, (whole, first: string, second?: string) => {
-    const target = modules.find((m) => shortName(m) === first)
-    if (target !== undefined) {
-      const url = second === undefined ? `${base}/${urlPathOf(target)}/` : urlOf(target, second)
-      if (url !== undefined) return `[${whole}](${url})`
+  text.replace(
+    /(?<!\[)`([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?`(?!\])/g,
+    (whole, first: string, second?: string) => {
+      const target = modules.find((m) => shortName(m) === first)
+      if (target !== undefined) {
+        const url = second === undefined ? `${base}/${urlPathOf(target)}/` : urlOf(target, second)
+        if (url !== undefined) return `[${whole}](${url})`
+      }
+      if (second === undefined) {
+        const url = urlOf(moduleName, first)
+        if (url !== undefined) return `[${whole}](${url})`
+      }
+      return whole
     }
-    if (second === undefined) {
-      const url = urlOf(moduleName, first)
-      if (url !== undefined) return `[${whole}](${url})`
-    }
-    return whole
-  })
+  )
 
 // The module block's prose, without its comment markers and tags.
 const moduleProse = (raw: string): string =>
@@ -140,7 +143,9 @@ const renderApi = (api: Api): string => {
   const parts: Array<string> = []
   const name = api.tags.deprecated === null ? api.apiName : `~~${api.apiName}~~`
   parts.push(`### ${name}`)
-  if (api.tags.deprecated !== null) parts.push(`:::caution[Deprecated]\n${link(api.tags.deprecated, api.moduleName)}\n:::`)
+  if (api.tags.deprecated !== null) {
+    parts.push(`:::caution[Deprecated]\n${link(api.tags.deprecated, api.moduleName)}\n:::`)
+  }
   if (api.signature !== null) parts.push("```ts wrap\n" + api.signature + "\n```")
   parts.push(link(api.description.short, api.moduleName))
   const sections: ReadonlyArray<[string, string | null]> = [
@@ -175,7 +180,9 @@ const renderApi = (api: Api): string => {
     )
   }
   if (api.see.length > 0) {
-    parts.push("**See also**\n\n" + api.see.map((see) => `- ${link(see.text.replace(/\s+/g, " "), api.moduleName)}`).join("\n"))
+    parts.push(
+      "**See also**\n\n" + api.see.map((see) => `- ${link(see.text.replace(/\s+/g, " "), api.moduleName)}`).join("\n")
+    )
   }
   const line = lineOf(api.source.file, api.source.range[0])
   parts.push(`<small>Since ${api.tags.since ?? "?"} · [Source](${repo}/${api.source.file}#L${line})</small>`)
@@ -189,7 +196,8 @@ modules.forEach((moduleName, order) => {
   const file = model.files.find((f) => f.file === `src/${pageOf(moduleName)}.ts`)
   const prose = file?.moduleJSDoc ? moduleProse(file.moduleJSDoc.raw) : ""
   const first = model.apis.find((api) => api.moduleName === moduleName && api.importGuidance !== null)
-  const importLine = first?.importGuidance?.importDeclaration ?? `import * as ${shortName(moduleName)} from "${moduleName}"`
+  const importLine = first?.importGuidance?.importDeclaration ??
+    `import * as ${shortName(moduleName)} from "${moduleName}"`
   const categories = byModule.get(moduleName)!
   const body = [
     "---",

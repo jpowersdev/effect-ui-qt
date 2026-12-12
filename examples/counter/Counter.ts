@@ -1,5 +1,5 @@
+import { pipe, Schema, String as Str } from "effect"
 import { Head, UiSchema } from "effect/ui"
-import { Schema, String as Str, pipe } from "effect"
 import { Qt, QtCommand } from "../../src/index.ts"
 
 export const CounterModel = Schema.Struct({

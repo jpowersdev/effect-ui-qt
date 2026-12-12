@@ -1,12 +1,12 @@
 // The notes example: flows on TestHost (dialogs answered by the recorder),
 // then the same app on real widgets.
-import { Locator, TestHost } from "effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { QListWidget, QMainWindow, QMenu, QMenuBar } from "@nodegui/nodegui"
 import { Array as Arr, Schema } from "effect"
-import { UiSchema } from "effect/ui"
-import { Qt, QtCommand } from "../src/index.ts"
 import { Effect, Layer } from "effect"
+import { UiSchema } from "effect/ui"
+import { Locator, TestHost } from "effect/ui/testing"
+import { Qt, QtCommand } from "../src/index.ts"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -33,19 +33,21 @@ describe("Notes on TestHost", () => {
       const saved = yield* Schema.decodeEffect(Schema.fromJsonString(NotesFile))(readFileSync(path, "utf8"))
       assert.deepStrictEqual(Arr.map(saved.notes, (n) => n.title), ["Welcome", "Groceries"])
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "FileDialog" && a.options.mode === "save"))
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("opens a file dropped on the list", () =>
     Effect.gen(function*() {
       const path = join(dir, "dropped.json")
-      const file = yield* Schema.encodeEffect(Schema.fromJsonString(NotesFile))({ notes: [{ title: "From disk", body: "hi" }] })
+      const file = yield* Schema.encodeEffect(Schema.fromJsonString(NotesFile))({
+        notes: [{ title: "From disk", body: "hi" }]
+      })
       writeFileSync(path, file)
       const play = yield* QtPlay.make(Notes, {})
       yield* play.drop(Locator.tag("list"), { paths: ["/tmp/picture.png", path] })
       yield* play.expect(Locator.text("1 notes · Opened dropped.json")).toExist()
       yield* play.expect(Locator.attr("id", "title")).toHaveValue("From disk")
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("asks before quitting with unsaved notes, and quits on Discard", () =>
@@ -62,7 +64,7 @@ describe("Notes on TestHost", () => {
       host.answerMessageBox(1) // Discard
       yield* play.trigger("Quit")
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "Quit"))
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 
   it.effect("deletes from the context menu and opens About in its own window", () =>
@@ -75,7 +77,7 @@ describe("Notes on TestHost", () => {
       yield* play.expect(Locator.tag("window")).toExist()
       yield* play.closeWindow(Locator.tag("window"))
       yield* play.expect(Locator.tag("window")).toBeAbsent()
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- a test is its own entry point, with a fresh layer each
     }).pipe(Effect.provide(layer)))
 })
 
@@ -166,8 +168,7 @@ describe("dialogs over the window the user is in", () => {
       const Asker = Qt.component({ name: "Asker", model: Schema.Null, message: Msg }).make({
         init: () => null,
         update: {
-          Asked: ($) =>
-            $.run(QtCommand.messageBox({ text: "Sure?", buttons: ["Yes", "No"] }, () => Msg.Answered())),
+          Asked: ($) => $.run(QtCommand.messageBox({ text: "Sure?", buttons: ["Yes", "No"] }, () => Msg.Answered())),
           Answered: ($) => $.model
         },
         view: (h) =>

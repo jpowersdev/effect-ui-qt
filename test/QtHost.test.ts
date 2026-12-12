@@ -1,8 +1,8 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
-import { UiSchema, type View } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
+import { UiSchema, type View } from "effect/ui"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt } from "../src/index.ts"
@@ -73,7 +73,10 @@ describe("QtHost on real widgets", () => {
       const labels = new Set(Arr.filter(app.widgets(), (w) => w instanceof QLabel))
       yield* app.click("reverse")
       assert.strictEqual(items(), "item d item c item b item a")
-      assert.isTrue(Arr.every(Arr.filter(app.widgets(), (w) => w instanceof QLabel), (l) => labels.has(l)), "moves reuse widgets")
+      assert.isTrue(
+        Arr.every(Arr.filter(app.widgets(), (w) => w instanceof QLabel), (l) => labels.has(l)),
+        "moves reuse widgets"
+      )
       yield* app.click("toggle")
       assert.strictEqual(items(), "banner item d item c item b item a")
       yield* app.click("drop")
@@ -154,7 +157,11 @@ describe("QtHost on real widgets", () => {
       const button = app.find("toggle")
       assert.strictEqual(moved.geometry().left(), 40)
       const buttonBox = button.geometry()
-      assert.strictEqual(moved.geometry().top(), buttonBox.top() + buttonBox.height(), "the hidden label takes no space")
+      assert.strictEqual(
+        moved.geometry().top(),
+        buttonBox.top() + buttonBox.height(),
+        "the hidden label takes no space"
+      )
       const padded = moved.sizeHint().width()
       yield* app.click("toggle")
       assert.strictEqual(moved.geometry().left(), 0, "a removed marginLeft resets")
@@ -175,7 +182,10 @@ describe("QtHost on real widgets", () => {
             h.view.attr("id", "outer").visible(model.outer).style({ width: 200 }).children(
               h.view.attr("id", "inner").visible(model.inner).style({ flex: 1 }).children(
                 h.view.attr("id", "row").style({ flexDirection: "row" }).children(
-                  ...Array.from({ length: model.rows }, (_, i) => h.text.key(String(i)).attr("id", `cell${i}`).children(`cell ${i}`))
+                  ...Array.from(
+                    { length: model.rows },
+                    (_, i) => h.text.key(String(i)).attr("id", `cell${i}`).children(`cell ${i}`)
+                  )
                 )
               )
             )
@@ -297,7 +307,9 @@ describe("QtHost on real widgets", () => {
         update: { Restyled: () => false },
         view: (h, sized) =>
           h.view.children(
-            h.button.attr("id", "tall").style(sized ? { height: 60 } : {}).on("clicked", Msg.Restyled()).children("Tall"),
+            h.button.attr("id", "tall").style(sized ? { height: 60 } : {}).on("clicked", Msg.Restyled()).children(
+              "Tall"
+            ),
             h.view.style({ height: 120 }).children(
               h.button.attr("id", "fill").style({ flex: 1 }).children("Fill"),
               h.button.attr("id", "cover").style({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 })
@@ -455,7 +467,9 @@ describe("removing a widget from its own event", () => {
       const app = yield* QtTest.mount(
         flips((h, pressed) =>
           h.view.children(
-            pressed ? h.text.key("done").children("Done") : h.button.key("go").on("clicked", Msg.Pressed()).children("Go")
+            pressed
+              ? h.text.key("done").children("Done")
+              : h.button.key("go").on("clicked", Msg.Pressed()).children("Go")
           )
         ),
         {}

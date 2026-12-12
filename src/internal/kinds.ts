@@ -497,8 +497,9 @@ export const kinds: Readonly<Record<string, Kind>> = {
         const rows = (value as ReadonlyArray<ReadonlyArray<string>> | undefined) ?? []
         ctx.suppress(() => {
           node.setRowCount(rows.length)
-          Arr.forEach(rows, (cells, r) =>
-            Arr.forEach(cells, (cell, c) => node.setItem(r, c, owned(new QTableWidgetItem(cell))))
+          Arr.forEach(
+            rows,
+            (cells, r) => Arr.forEach(cells, (cell, c) => node.setItem(r, c, owned(new QTableWidgetItem(cell))))
           )
         })
         ctx.revert(node)

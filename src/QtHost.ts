@@ -12,9 +12,6 @@
  * @stability experimental
  * @since 0.1.0
  */
-import type * as Component from "effect/ui/Component"
-import * as Renderer from "effect/ui/Renderer"
-import type * as View from "effect/ui/View"
 import {
   FlexLayout,
   QAbstractSpinBox,
@@ -28,15 +25,15 @@ import {
   QKeySequence,
   QLineEdit,
   QMainWindow,
-  type QObject,
   QMenu,
   QMenuBar,
+  type QObject,
   QPlainTextEdit,
   QPoint,
   QPushButton,
   QScrollArea,
-  QSizePolicyPolicy,
   QShortcut,
+  QSizePolicyPolicy,
   QSystemTrayIcon,
   QTabWidget,
   QWidget,
@@ -52,10 +49,13 @@ import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import type * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Component from "effect/ui/Component"
+import * as Renderer from "effect/ui/Renderer"
+import type * as View from "effect/ui/View"
 import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
 import * as Pointer from "./internal/pointer.ts"
@@ -94,8 +94,7 @@ type Parent = Obj
 const isObj = (node: unknown): node is Obj =>
   node instanceof QWidget || node instanceof QAction || node instanceof QSystemTrayIcon
 
-const isEditable = (node: QWidget | undefined): boolean =>
-  node instanceof QLineEdit || node instanceof QPlainTextEdit
+const isEditable = (node: QWidget | undefined): boolean => node instanceof QLineEdit || node instanceof QPlainTextEdit
 
 const setterOf = (name: string): string => `set${Str.capitalize(name)}`
 
@@ -379,7 +378,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     name: string,
     payload: unknown,
     bubbles = false,
-    prevent?: (() => void)
+    prevent?: () => void
   ): boolean => {
     const found = bubbles ? along(node) : [events.get(node)]
     for (const entry of found) {
@@ -510,8 +509,16 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     node.ensurePolished()
     const inner = node.contentsRect()
     const outer = node.rect()
-    const { padding, paddingBottom, paddingHorizontal, paddingLeft, paddingRight, paddingTop, paddingVertical, ...rest } =
-      style ?? {}
+    const {
+      padding,
+      paddingBottom,
+      paddingHorizontal,
+      paddingLeft,
+      paddingRight,
+      paddingTop,
+      paddingVertical,
+      ...rest
+    } = style ?? {}
     const all = padding ?? 0
     const h = paddingHorizontal ?? all
     const v = paddingVertical ?? all
@@ -563,7 +570,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     if (leaf) node.setContentsMargins(...compiled.margins)
     fitHeight(node)
     // A field's flex grows it down only in a column.
-    if (!leaf) for (const child of children.get(node) ?? []) if (child instanceof QWidget) fitHeight(child)
+    if (!leaf) { for (const child of children.get(node) ?? []) if (child instanceof QWidget) fitHeight(child) }
     // Yoga changes don't reach Qt's layout on their own.
     if (!leaf) layoutOf(node)?.invalidate()
     const parent = parents.get(node)
@@ -648,7 +655,9 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       case "tabs":
         if (parent instanceof QTabWidget && node instanceof QWidget) {
           // NodeGui's removeTab looks the page up after removing it.
-          suppress(() => (parent.native as unknown as { removeTab(index: number): void }).removeTab(pageIndex(parent, node)))
+          suppress(() =>
+            (parent.native as unknown as { removeTab(index: number): void }).removeTab(pageIndex(parent, node))
+          )
           node.setFlexNodeSizeControlled(false)
           node.hide()
           node.setParent(null as never)
@@ -1020,7 +1029,9 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       if (handlers.keydown !== undefined) keyListening = true
       if (node instanceof QWidget) {
         for (const name in handlers) {
-          if (Pointer.pointerEvents.has(name)) Pointer.wire(node, name, (at, event, payload) => fire(at, event, payload))
+          if (Pointer.pointerEvents.has(name)) {
+            Pointer.wire(node, name, (at, event, payload) => fire(at, event, payload))
+          }
         }
       }
     },
