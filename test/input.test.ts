@@ -96,7 +96,8 @@ describe("pointer and drops", () => {
       open[0]!.hide()
     }))
 
-  it.effect("opens a notes file dropped on the list", () =>
+  // Real time: reading the file runs after the drop.
+  it.live("opens a notes file dropped on the list", () =>
     Effect.gen(function*() {
       const path = join(mkdtempSync(join(tmpdir(), "drop-")), "dropped.json")
       const file = yield* Schema.encodeEffect(Schema.fromJsonString(NotesFile))({
@@ -105,8 +106,7 @@ describe("pointer and drops", () => {
       writeFileSync(path, file)
       const app = yield* QtTest.mount(Notes, {}, { width: 720, height: 480 })
       yield* app.drop("#notes", { paths: [path] })
-      // Reading the file runs after the drop.
-      yield* Effect.promise(() => new Promise((r) => setTimeout(r, 100)))
+      yield* Effect.sleep("100 millis")
       yield* app.settle
       assert.strictEqual(label(app, "#status"), "2 notes · Opened dropped.json")
     }))

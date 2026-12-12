@@ -999,6 +999,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       container.setUpdatesEnabled(false)
       // Usually the window closes next. If it stays, paint again once the
       // teardown is done, or when something mounts into it.
+      // oxlint-disable-next-line effecttsgo/global-timers -- a synchronous host hook, outside any fiber: thaw once the teardown is done
       setTimeout(() => thaw(container), 0)
     },
 
