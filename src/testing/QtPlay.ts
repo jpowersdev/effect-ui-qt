@@ -156,6 +156,7 @@ export interface QtPlay<Model, Msg, Events, Props = never> extends Play.Play<Mod
   /** Replaces a field's text with one `input`, as a paste over a selection does. */
   fill(target: Locator.Locator, text: string): Effect.Effect<void, Play.StepError>
   /** Presses Return in the focused `input`, which sends its `enter`. */
+  // oxlint-disable-next-line effecttsgo/lazy-effect -- a step, called like every other step on the cursor (as effect/ui's own `expectIgnored()`)
   pressEnter(): Effect.Effect<void, Play.StepError>
   /**
    * Presses `key`, named as `QtKeyboard` names keys, such as `"a"`,
@@ -202,6 +203,7 @@ export interface QtPlay<Model, Msg, Events, Props = never> extends Play.Play<Mod
   /** Closes a `window` element as its close button does, which sends its `close`. */
   closeWindow(target: Locator.Locator): Effect.Effect<void, Play.StepError>
   /** Asks to close the main window, as its close button does, through `QtSubscription.onCloseRequested`. */
+  // oxlint-disable-next-line effecttsgo/lazy-effect -- a step, called like every other step on the cursor (as effect/ui's own `expectIgnored()`)
   requestClose(): Effect.Effect<void, Play.StepError>
   /** Resizes the main window, which the window's `resize` listeners hear. */
   resize(width: number, height: number): Effect.Effect<void, Play.StepError>
@@ -289,7 +291,7 @@ interface Run {
   readonly focus: Focus
 }
 
-class RunService extends Context.Service<RunService, Run>()("@jpowersdev/effect-ui-qt/testing/QtPlay/Run") {}
+class RunService extends Context.Service<RunService, Run>()("@jpowersdev/effect-ui-qt/testing/QtPlay/RunService") {}
 
 const one = (check: (node: Locator.Node) => string | undefined): Play.Matcher => (nodes) =>
   nodes.length === 1 ? check(nodes[0]!) : `${nodes.length} elements match`
@@ -509,16 +511,19 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
 }
 
 const start = (start: Play.Start, caller: Function) =>
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- effect/ui's Play.Start has `any` requirements; make and fromCase declare the real ones
   Play.custom({
     module: "QtPlay",
     caller,
     start,
-    steps: (driver) => Effect.map(Effect.service(RunService), (run) => steps(driver, run)),
+    steps: (driver) => RunService.pipe(Effect.map((run) => steps(driver, run))),
     around: Effect.fnUntraced(function*<A, R>(run: Effect.Effect<A, Play.StepError, R>) {
       const { host } = yield* TestHost.TestHost
       const upstream = yield* QtSubscription.GlobalEvents
-      const shared = Option.getOrUndefined(yield* Effect.serviceOption(TestQtEvents.TestQtEvents))
-      const recorder = Option.getOrElse(yield* Effect.serviceOption(Qt.Host), () => TestQtEvents.makeHostRecorder())
+      const sharedEvents = yield* Effect.serviceOption(TestQtEvents.TestQtEvents)
+      const shared = Option.getOrUndefined(sharedEvents)
+      const providedHost = yield* Effect.serviceOption(Qt.Host)
+      const recorder = Option.getOrElse(providedHost, () => TestQtEvents.makeHostRecorder())
       const own = shared === undefined ? TestQtEvents.make() : undefined
       const state: Run = { events: own ?? shared!, focus: new Focus() }
       // With `TestQtEvents.layer` its events are the global ones; otherwise a

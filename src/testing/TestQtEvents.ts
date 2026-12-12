@@ -61,6 +61,7 @@ export interface TestQtEvents {
  * @category services
  * @since 0.1.0
  */
+// oxlint-disable-next-line effecttsgo/service-not-as-class -- an interface and its tag, as effect/ui's own TestHost; a class would change the public type
 export const TestQtEvents: Context.Service<TestQtEvents, TestQtEvents> = Context.Service<TestQtEvents>(
   "@jpowersdev/effect-ui-qt/testing/TestQtEvents"
 )
@@ -238,6 +239,7 @@ export interface TestQtHost {
  * @category services
  * @since 0.1.0
  */
+// oxlint-disable-next-line effecttsgo/service-not-as-class -- an interface and its tag, as effect/ui's own TestHost; a class would change the public type
 export const TestQtHost: Context.Service<TestQtHost, TestQtHost> = Context.Service<TestQtHost>(
   "@jpowersdev/effect-ui-qt/testing/TestQtHost"
 )
