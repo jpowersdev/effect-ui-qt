@@ -2,7 +2,7 @@
 // JSON, a list with a context menu, drag-and-drop to open, a confirmation
 // before losing work, an About window and a tray icon.
 import { Command, Head, UiSchema } from "effect/ui"
-import { Array as Arr, Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 import { readFile, writeFile } from "node:fs/promises"
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -160,7 +160,7 @@ export const Notes = Qt.component({
     },
     Failed: ($, { error }) => $.evolve({ status: error, afterAnswer: "nothing" }),
     DroppedFiles: ($, { paths }) =>
-      Option.match(Arr.findFirst(paths, (p) => p.endsWith(".json")), {
+      Option.match(Arr.findFirst(paths, Str.endsWith(".json")), {
         onNone: () => $.evolve({ status: "Drop a .json notes file to open it" }),
         onSome: (path) => $.run(ReadNotes.make({ path }))
       }),

@@ -1,7 +1,7 @@
 // The task list's logic, shared by the Qt and Expo apps. It imports no host:
 // each app finishes it with a view (and, if it likes, messages of its own).
 import { Component, Head, UiSchema } from "effect/ui"
-import { Array as Arr, Schema } from "effect"
+import { Array as Arr, Schema, String as Str } from "effect"
 
 export const Filter = Schema.Literals(["all", "active", "done"])
 export type Filter = typeof Filter.Type
@@ -49,7 +49,7 @@ export const TasksLogic = TasksDef.logic({
   update: {
     ChangedDraft: ($, { value }) => $.evolve({ draft: value }),
     AddedTask: ($) => {
-      const title = $.model.draft.trim()
+      const title = Str.trim($.model.draft)
       if (title === "") return $.model
       return $.evolve({
         tasks: (tasks) => [...tasks, { id: $.model.nextId, title, done: false }],

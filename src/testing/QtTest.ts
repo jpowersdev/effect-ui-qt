@@ -55,6 +55,7 @@ import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Dialogs from "../internal/dialogs.ts"
 import type * as Qt from "../Qt.ts"
 import * as QtHost from "../QtHost.ts"
@@ -345,7 +346,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     const find = (target: Target): QWidget => {
       if (target instanceof QWidget) return target
       let matches = Arr.filter(widgets(), (w) =>
-        target.startsWith("#") ? w.objectName() === target.slice(1) : textOf(w) === target
+        Str.startsWith(target, "#") ? w.objectName() === Str.slice(target, 1) : textOf(w) === target
       )
       if (matches.length > 1) matches = Arr.filter(matches, (w) => w.isVisible())
       if (matches.length !== 1) {
@@ -480,7 +481,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         }),
       setDate: (target, value) =>
         act(() => {
-          const [y, m, d] = Arr.map(value.split("-"), (part) => Number(part))
+          const [y, m, d] = Arr.map(Str.split(value, "-"), (part) => Number(part))
           findAs("setDate", target, QDateEdit).setDate(new QDate(y!, m!, d!))
         }),
       trigger: (text) =>

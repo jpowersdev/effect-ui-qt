@@ -6,7 +6,9 @@
  * @since 0.1.0
  */
 import * as Arr from "effect/Array"
+import * as Option from "effect/Option"
 import * as Rec from "effect/Record"
+import * as Str from "effect/String"
 import type * as Qt from "./Qt.ts"
 
 const named: Readonly<Record<number, string>> = {
@@ -81,7 +83,7 @@ export const keyName = (code: number): string => {
   const name = named[code]
   if (name !== undefined) return name
   if (code >= F1 && code < F1 + 35) return `f${code - F1 + 1}`
-  if (code > 0x20 && code < 0x01000000) return String.fromCodePoint(code).toLowerCase()
+  if (code > 0x20 && code < 0x01000000) return Str.toLowerCase(String.fromCodePoint(code))
   return `0x${code.toString(16)}`
 }
 
@@ -117,7 +119,7 @@ export const keyCode = (name: string): number => {
   const f = /^f(\d+)$/.exec(name)
   if (f !== null) return F1 + Number(f[1]) - 1
   // One character, however many UTF-16 units it takes.
-  if (/^.$/su.test(name)) return name.toUpperCase().codePointAt(0)!
+  if (/^.$/su.test(name)) return Option.getOrThrow(Str.codePointAt(Str.toUpperCase(name), 0))
   throw new Error(`Unknown key name: ${JSON.stringify(name)}`)
 }
 

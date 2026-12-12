@@ -51,7 +51,9 @@ import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
@@ -94,7 +96,7 @@ const isObj = (node: unknown): node is Obj =>
 const isEditable = (node: QWidget | undefined): boolean =>
   node instanceof QLineEdit || node instanceof QPlainTextEdit
 
-const setterOf = (name: string): string => `set${name[0]!.toUpperCase()}${name.slice(1)}`
+const setterOf = (name: string): string => `set${Str.capitalize(name)}`
 
 /** The props that carry a kind's controlled value. */
 const valueProps: ReadonlySet<string> = new Set(["value", "checked", "selectedIndex", "selectedRow", "selectedId"])
@@ -136,7 +138,7 @@ const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined =>
 // that can hold it, as `#name` also selects a widget inside with that name,
 // so one counter serves every host (each window has its own), and a random
 // prefix keeps apart the names of a second copy of this module.
-const stylePrefix = `__style_${crypto.randomUUID().slice(0, 8)}_`
+const stylePrefix = `__style_${Str.slice(crypto.randomUUID(), 0, 8)}_`
 let styleNames = 0
 const nextName = (): string => `${stylePrefix}${++styleNames}`
 
@@ -529,7 +531,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       // window's style is all its content's.
       const toContent: Record<string, unknown> = {}
       const toNode: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(own ?? {})) {
+      for (const [key, value] of Style.entries(own ?? {})) {
         ;(node instanceof QMainWindow || contentKeys.has(key) ? toContent : toNode)[key] = value
       }
       own = toNode as Qt.Style
@@ -1009,7 +1011,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     },
 
     setEvents(node, handlers, dispatch, options) {
-      if (Object.keys(handlers).length === 0) events.delete(node)
+      if (Rec.isEmptyRecord(handlers)) events.delete(node)
       else events.set(node, { handlers, dispatch, options })
       if (handlers.keydown !== undefined) keyListening = true
       if (node instanceof QWidget) {

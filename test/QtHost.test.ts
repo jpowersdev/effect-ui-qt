@@ -2,7 +2,7 @@
 import { UiSchema } from "effect/ui"
 import { assert, describe, it } from "@effect/vitest"
 import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
-import { Array as Arr, Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt } from "../src/index.ts"
@@ -266,7 +266,7 @@ describe("QtHost on real widgets", () => {
       const seen = () => {
         const inside = app.find("#inside")
         const box = inside.geometry()
-        return `${inside.parentWidget().objectName().replace(generated, "<counter>")} ${box.left()},${box.top()}`
+        return `${Str.replace(inside.parentWidget().objectName(), generated, "<counter>")} ${box.left()},${box.top()}`
       }
       const names = [seen()]
       for (const id of ["box", undefined]) {
