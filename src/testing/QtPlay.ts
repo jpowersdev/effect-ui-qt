@@ -71,6 +71,7 @@ import * as TestHost from "effect/ui/testing/TestHost"
 import type * as View from "effect/ui/View"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as Rec from "effect/Record"
 import type * as Scope from "effect/Scope"
@@ -487,7 +488,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
         toHaveValue: (expected: string | number) =>
           one((node) => {
             const value = node.props?.value
-            return value === expected ? undefined : `its value is ${JSON.stringify(value)}`
+            return value === expected ? undefined : `its value is ${Formatter.formatJson(value)}`
           }),
         toBeChecked: (expected = true) =>
           one((node) => (node.props?.checked === true) === expected ? undefined : `its checked is ${String(node.props?.checked)}`),

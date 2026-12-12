@@ -49,6 +49,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Rec from "effect/Record"
@@ -1076,7 +1077,7 @@ const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
     node === undefined
       ? "-"
       : node instanceof TextSlot
-      ? JSON.stringify(node.text)
+      ? Formatter.formatJson(node.text)
       : `<${(node as object).constructor.name}>`
   const out = { ...host }
   for (const name of ["insertBefore", "remove"] as const) {

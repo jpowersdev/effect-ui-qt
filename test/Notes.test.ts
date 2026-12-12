@@ -10,7 +10,7 @@ import { Effect, Layer } from "effect"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { Notes } from "../examples/notes/Notes.ts"
+import { Notes, NotesFile } from "../examples/notes/Notes.ts"
 import { QtPlay, QtTest, TestQtEvents } from "../src/testing/index.ts"
 
 const layer = Layer.merge(TestHost.layer(), TestQtEvents.layer)
@@ -28,15 +28,16 @@ describe("Notes on TestHost", () => {
       host.answerFileDialog([path])
       yield* play.trigger("Save")
       yield* play.expect(Locator.text("2 notes · Saved saved.json")).toExist()
-      const saved = JSON.parse(readFileSync(path, "utf8"))
-      assert.deepStrictEqual(saved.notes.map((n: { title: string }) => n.title), ["Welcome", "Groceries"])
+      const saved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(NotesFile))(readFileSync(path, "utf8"))
+      assert.deepStrictEqual(Arr.map(saved.notes, (n) => n.title), ["Welcome", "Groceries"])
       assert.isTrue(Arr.some(host.actions, (a) => a._tag === "FileDialog" && a.options.mode === "save"))
     }).pipe(Effect.provide(layer)))
 
   it.effect("opens a file dropped on the list", () =>
     Effect.gen(function*() {
       const path = join(dir, "dropped.json")
-      writeFileSync(path, JSON.stringify({ notes: [{ title: "From disk", body: "hi" }] }))
+      const file = yield* Schema.encodeEffect(Schema.fromJsonString(NotesFile))({ notes: [{ title: "From disk", body: "hi" }] })
+      writeFileSync(path, file)
       const play = yield* QtPlay.make(Notes, {})
       yield* play.drop(Locator.tag("list"), { paths: ["/tmp/picture.png", path] })
       yield* play.expect(Locator.text("1 notes · Opened dropped.json")).toExist()

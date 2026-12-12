@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Gallery } from "../examples/gallery/Gallery.ts"
-import { Notes } from "../examples/notes/Notes.ts"
+import { Notes, NotesFile } from "../examples/notes/Notes.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
@@ -99,7 +99,10 @@ describe("pointer and drops", () => {
   it.effect("opens a notes file dropped on the list", () =>
     Effect.gen(function*() {
       const path = join(mkdtempSync(join(tmpdir(), "drop-")), "dropped.json")
-      writeFileSync(path, JSON.stringify({ notes: [{ title: "Dropped", body: "" }, { title: "Two", body: "" }] }))
+      const file = yield* Schema.encodeEffect(Schema.fromJsonString(NotesFile))({
+        notes: [{ title: "Dropped", body: "" }, { title: "Two", body: "" }]
+      })
+      writeFileSync(path, file)
       const app = yield* QtTest.mount(Notes, {}, { width: 720, height: 480 })
       yield* app.drop("#notes", { paths: [path] })
       // Reading the file runs after the drop.

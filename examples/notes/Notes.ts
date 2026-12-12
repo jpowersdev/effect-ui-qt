@@ -60,7 +60,8 @@ export const ReadNotes = Command.make(
   "Notes.read",
   { args: { path: Schema.String } },
   ({ path }) =>
-    Effect.tryPromise(async () => Schema.decodeUnknownSync(NotesFile)(JSON.parse(await readFile(path, "utf8")))).pipe(
+    Effect.tryPromise({ try: () => readFile(path, "utf8"), catch: (cause) => cause }).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(NotesFile))),
       Effect.match({
         onSuccess: ({ notes }) => M.Loaded({ path, notes }),
         onFailure: (error) => M.Failed({ error: `Couldn't open ${basename(path)}: ${String(error)}` })
@@ -72,7 +73,8 @@ export const WriteNotes = Command.make(
   "Notes.write",
   { args: { path: Schema.String, notes: Schema.Array(Note) } },
   ({ notes, path }) =>
-    Effect.tryPromise(() => writeFile(path, JSON.stringify({ notes }, null, 2) + "\n")).pipe(
+    Schema.encodeEffect(Schema.fromJsonString(NotesFile, { space: 2 }))({ notes }).pipe(
+      Effect.flatMap((file) => Effect.tryPromise({ try: () => writeFile(path, file + "\n"), catch: (cause) => cause })),
       Effect.match({
         onSuccess: () => M.Saved({ path }),
         onFailure: (error) => M.Failed({ error: `Couldn't save ${basename(path)}: ${String(error)}` })

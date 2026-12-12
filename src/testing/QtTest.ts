@@ -51,6 +51,7 @@ import {
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -350,7 +351,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       )
       if (matches.length > 1) matches = Arr.filter(matches, (w) => w.isVisible())
       if (matches.length !== 1) {
-        throw new Error(`QtTest.find(${JSON.stringify(target)}): ${matches.length} widgets match`)
+        throw new Error(`QtTest.find(${Formatter.formatJson(target)}): ${matches.length} widgets match`)
       }
       return matches[0]!
     }
@@ -475,7 +476,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         act(() => {
           const tree = findAs("pickNode", target, QTreeWidget)
           const item = tree.findItems(label, MatchExactlyRecursive, 0)[0]
-          if (item === undefined) throw new Error(`QtTest.pickNode: no node ${JSON.stringify(label)}`)
+          if (item === undefined) throw new Error(`QtTest.pickNode: no node ${Formatter.formatJson(label)}`)
           for (const selected of tree.selectedItems()) selected.setSelected(false)
           item.setSelected(true)
         }),
@@ -489,7 +490,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
           const action = Option.getOrUndefined(Arr.findFirst(Arr.fromIterable(live), (node): node is QAction =>
             node instanceof QAction && node.property("text").toString() === text
           ))
-          if (action === undefined) throw new Error(`QtTest.trigger: no action ${JSON.stringify(text)}`)
+          if (action === undefined) throw new Error(`QtTest.trigger: no action ${Formatter.formatJson(text)}`)
           if (typeof action.trigger === "function") return action.trigger()
           const checked = action.isCheckable() ? !action.isChecked() : false
           if (action.isCheckable()) action.setChecked(checked)

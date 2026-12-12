@@ -1,7 +1,7 @@
 // The optional Renderer.Host hooks: hot, removeChildren, unmounting.
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
-import { Array as Arr, Effect, type Scope } from "effect"
+import { Array as Arr, Effect, Formatter, type Scope } from "effect"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"
@@ -17,14 +17,14 @@ import { UiSchema } from "effect/ui"
 import { Schema } from "effect"
 import { Qt } from "../../src/index.ts"
 export const Msg = UiSchema.TaggedEnum({ Clicked: {} })
-export const LABELS = [${JSON.stringify(label)}]
+export const LABELS = [${Formatter.formatJson(label)}]
 export const Hot = Qt.component({ name: "Hot", model: ${model}, message: Msg }).make({
   init: () => 0 as any,
   update: { Clicked: ($) => ($.model as number) + 1 },
   view: (h, count) =>
     h.view.style({ flexDirection: "column" }).children(
       h.button.on("clicked", Msg.Clicked()).children("click"),
-      h.text.attr("id", "label").children(${JSON.stringify(label)} + " " + String(count))
+      h.text.attr("id", "label").children(${Formatter.formatJson(label)} + " " + String(count))
     )
 })
 `

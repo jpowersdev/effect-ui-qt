@@ -6,6 +6,7 @@
  * @since 0.1.0
  */
 import * as Arr from "effect/Array"
+import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as Rec from "effect/Record"
 import * as Str from "effect/String"
@@ -120,7 +121,7 @@ export const keyCode = (name: string): number => {
   if (f !== null) return F1 + Number(f[1]) - 1
   // One character, however many UTF-16 units it takes.
   if (/^.$/su.test(name)) return Option.getOrThrow(Str.codePointAt(Str.toUpperCase(name), 0))
-  throw new Error(`Unknown key name: ${JSON.stringify(name)}`)
+  throw new Error(`Unknown key name: ${Formatter.formatJson(name)}`)
 }
 
 /**
