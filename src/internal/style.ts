@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import type * as Qt from "../Qt.ts"
 
 /** A style's keys and values, set or not. */
-export const entries = (style: Qt.Style): Array<[string, unknown]> =>
+export const entries = (style: Qt.Style): Array<[string, Qt.Style[keyof Qt.Style]]> =>
   // oxlint-disable-next-line effecttsgo/prefer-effect-record -- Qt.Style is an interface, so it has no index signature for effect/Record's types
   Object.entries(style)
 

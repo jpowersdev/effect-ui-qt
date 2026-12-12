@@ -334,12 +334,12 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     )
     win.window.show()
     // Nested layouts each take a round.
-    const settle = Effect.andThen(
-      Effect.repeat(turn, { times: 4 }),
-      Effect.sync(() => {
+    const settle = turn.pipe(
+      Effect.repeat({ times: 4 }),
+      Effect.andThen(Effect.sync(() => {
         QApplication.instance().processEvents()
         reap()
-      })
+      }))
     )
 
     const widgets = () => Arr.filter(Arr.fromIterable(live), (node): node is QWidget => node instanceof QWidget)
@@ -509,7 +509,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         dialog.reject()
       }),
       requestClose: (window = win.window) =>
-        Effect.andThen(Effect.sync(() => !window.close()), (refused) => Effect.as(settle, refused)),
+        Effect.tap(Effect.sync(() => !window.close()), () => settle),
       resize: (width, height) => act(() => win.window.resize(width, height)),
       grab: (path) => {
         win.window.grab().save(path)

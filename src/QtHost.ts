@@ -138,6 +138,7 @@ const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined =>
 // that can hold it, as `#name` also selects a widget inside with that name,
 // so one counter serves every host (each window has its own), and a random
 // prefix keeps apart the names of a second copy of this module.
+// oxlint-disable-next-line effecttsgo/crypto-random-uuid -- a constant picked once as the module loads, outside any fiber
 const stylePrefix = `__style_${Str.slice(crypto.randomUUID(), 0, 8)}_`
 let styleNames = 0
 const nextName = (): string => `${stylePrefix}${++styleNames}`
@@ -203,6 +204,7 @@ export interface MakeHostOptions {
  */
 export const makeHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
   const host = makeUntracedHost(options)
+  // oxlint-disable-next-line effecttsgo/process-env -- a debugging switch, read when a host is made, outside any fiber
   return process.env.QT_HOST_TRACE === undefined ? host : traced(host)
 }
 
@@ -1380,7 +1382,7 @@ export const layer = (
   options?: WindowOptions
 ): Layer.Layer<Renderer.Renderer | Qt.Host | Root> =>
   Layer.effectContext(
-    Effect.map(openWindow(options), (win) => {
+    openWindow(options).pipe(Effect.map((win) => {
       win.window.show()
       options?.onOpen?.(win.window)
       return windowServices(win).pipe(
@@ -1389,7 +1391,7 @@ export const layer = (
         }),
         Context.add(Root, win)
       )
-    })
+    }))
   )
 
 // ---------------------------------------------------------------------------

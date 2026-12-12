@@ -45,7 +45,7 @@ const withNode = <N, A>(
   Renderer.Refs.use((refs) =>
     Effect.flatMap(refs.lookup(ref), (node) =>
       Option.isNone(node)
-        ? Effect.succeed(Option.none())
+        ? Effect.succeedNone
         : Qt.Host.useSync((host) => Option.some(f(host, node.value))))
   )
 
