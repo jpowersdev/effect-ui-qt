@@ -114,7 +114,8 @@ export const keyCode = (name: string): number => {
   if (code !== undefined) return code
   const f = /^f(\d+)$/.exec(name)
   if (f !== null) return F1 + Number(f[1]) - 1
-  if ([...name].length === 1) return name.toUpperCase().codePointAt(0)!
+  // One character, however many UTF-16 units it takes.
+  if (/^.$/su.test(name)) return name.toUpperCase().codePointAt(0)!
   throw new Error(`Unknown key name: ${JSON.stringify(name)}`)
 }
 

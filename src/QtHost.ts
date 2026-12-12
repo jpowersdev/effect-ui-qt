@@ -43,6 +43,7 @@ import {
   ShortcutContext,
   WidgetEventTypes
 } from "@nodegui/nodegui"
+import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -55,6 +56,7 @@ import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
 import * as Pointer from "./internal/pointer.ts"
 import * as Style from "./internal/style.ts"
+import { text } from "./internal/text.ts"
 import * as Windows from "./internal/windows.ts"
 import * as Qt from "./Qt.ts"
 import * as QtKeyboard from "./QtKeyboard.ts"
@@ -893,9 +895,9 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         return
       }
       if (name === "title" && tags.get(node) === "tab") {
-        tabTitles.set(node, String(value ?? ""))
+        tabTitles.set(node, text(value))
         const parent = parents.get(node)
-        if (parent instanceof QTabWidget) parent.setTabText(pageIndex(parent, node as QWidget), String(value ?? ""))
+        if (parent instanceof QTabWidget) parent.setTabText(pageIndex(parent, node as QWidget), text(value))
         return
       }
       if (node instanceof QWidget) {
@@ -1073,6 +1075,7 @@ const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
   for (const name of ["insertBefore", "remove"] as const) {
     const original = host[name] as (...args: Array<unknown>) => void
     ;(out as any)[name] = (...args: Array<unknown>) => {
+      // oxlint-disable-next-line effecttsgo/global-console -- a synchronous trace of host calls, to stderr, outside any fiber
       console.error(`[qt] ${name}(${args.map(describe).join(", ")})`)
       return original(...args)
     }
@@ -1230,7 +1233,8 @@ export const windowServices = (
     const preventDefault = () => {
       prevented = true
     }
-    for (const listener of [...(listeners.get(event) ?? [])]) {
+    // A copy: a listener may remove itself.
+    for (const listener of Arr.fromIterable(listeners.get(event) ?? [])) {
       listener({ ...payload, defaultPrevented: prevented }, preventDefault)
     }
     return prevented

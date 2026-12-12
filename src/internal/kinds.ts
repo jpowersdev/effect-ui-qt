@@ -40,6 +40,7 @@ import {
   type TextInteractionFlag
 } from "@nodegui/nodegui"
 import type * as Qt from "../Qt.ts"
+import { text } from "./text.ts"
 
 /** What a kind can ask of the host. */
 export interface Ctx {
@@ -82,7 +83,6 @@ export interface Kind {
   readonly wire?: ((node: any, ctx: Ctx) => void) | undefined
 }
 
-const text = (value: unknown) => String(value ?? "")
 const num = (value: unknown) => Number(value)
 const bool = (value: unknown) => Boolean(value)
 
@@ -99,7 +99,7 @@ const range = (node: { setRange(min: number, max: number): void }, value: unknow
 }
 
 const icon = (node: { setIcon(icon: QIcon): void }, value: unknown) => {
-  node.setIcon(value === undefined ? new QIcon() : new QIcon(String(value)))
+  node.setIcon(value === undefined ? new QIcon() : new QIcon(text(value)))
 }
 
 const iso = (date: QDate): string => date.toString("yyyy-MM-dd")
@@ -210,7 +210,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     props: {
       src: (node: QLabel, value) => {
         if (value === undefined) node.clear()
-        else node.setPixmap(new QPixmap(String(value)))
+        else node.setPixmap(new QPixmap(text(value)))
       }
     }
   },
@@ -410,7 +410,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       format: (node: QProgressBar, value) => {
         node.setTextVisible(value !== "")
         if (value === undefined) node.resetFormat()
-        else node.setFormat(String(value))
+        else node.setFormat(text(value))
       }
     }
   },
@@ -603,7 +603,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       coerce: bool
     },
     props: {
-      shortcut: (node: QAction, value) => node.setShortcut(new QKeySequence(value === undefined ? "" : String(value))),
+      shortcut: (node: QAction, value) => node.setShortcut(new QKeySequence(text(value))),
       checkable: (node: QAction, value) => node.setCheckable(value === true),
       icon
     },

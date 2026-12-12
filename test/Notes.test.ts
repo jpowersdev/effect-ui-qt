@@ -103,7 +103,7 @@ describe("Notes on real widgets", () => {
       assert.isDefined(app.dialog(), "the file dialog is open")
       yield* app.cancelDialog
       assert.isUndefined(app.dialog())
-      assert.strictEqual(app.root.model()?.then, "nothing")
+      assert.strictEqual(app.root.model()?.afterAnswer, "nothing")
     }))
 
   it.effect("opens and closes a second window", () =>

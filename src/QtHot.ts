@@ -83,7 +83,7 @@ const log = (file: string, outcome: Outcome, error?: unknown): void => {
     inactive: "changed, but no hot root is mounted",
     failed: "failed to load"
   }[outcome]
-  // oxlint-disable-next-line no-console
+  // oxlint-disable-next-line effecttsgo/global-console -- the documented default of onReload: one line to stderr, from a file watcher outside any fiber
   console.error(`[effect-ui-qt] hot: ${file} ${message}`, ...(error === undefined ? [] : [error]))
 }
 

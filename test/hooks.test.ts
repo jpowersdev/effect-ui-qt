@@ -3,7 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
 import { Effect, type Scope } from "effect"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { QtHost, QtHot } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
 
