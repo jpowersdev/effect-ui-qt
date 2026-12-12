@@ -6,7 +6,7 @@ import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
-if (!process.env.QT_INSTALL_DIR) {
+if (process.env.QT_INSTALL_DIR === undefined || process.env.QT_INSTALL_DIR === "") {
   console.error(
     "QT_INSTALL_DIR is unset. Run this inside `nix develop`, or see CONTRIBUTING.md for macOS without Nix."
   )
