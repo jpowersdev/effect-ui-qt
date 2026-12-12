@@ -1,0 +1,32 @@
+// `pnpm lint`: oxlint's default rules, and every rule of the Effect language
+// service (@effect/tsgo) as an error, including those its presets leave off.
+// Its rules are type-aware: `effect-tsgo oxlint` runs them on tsrs.
+import { antipattern, correctness, effectNative, maintainers, style } from "@effect/tsgo/oxlint-presets"
+import { defineConfig } from "oxlint"
+
+const effect = [correctness, antipattern, effectNative, style, maintainers]
+
+export default defineConfig({
+  // The presets turn on the effecttsgo plugin and type-aware linting.
+  extends: effect,
+  options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: "error" },
+  rules: {
+    ...Object.fromEntries(
+      effect.flatMap((preset) => Object.keys(preset.rules ?? {})).map((rule) => [rule, "error"] as const)
+    ),
+    // As in Effect's own repository: these warn an app that it depends on an
+    // API that may break. This package is built on `effect/ui`, which is
+    // experimental, and marks its own API experimental to match.
+    "effecttsgo/experimental-api-usage": "off",
+    "effecttsgo/unstable-api-usage": "off",
+    // Only the public API promises a stability.
+    "effecttsgo/api-stability-leak": "off"
+  },
+  overrides: [{
+    files: ["src/**"],
+    excludeFiles: ["src/internal/**", "src/index.ts", "src/testing/index.ts"],
+    rules: { "effecttsgo/api-stability-leak": "error" }
+  }],
+  // As tsconfig.json: these have their own dependencies, or are Effect's own.
+  ignorePatterns: ["dist", "site", "examples/tasks/expo", "examples/desktop", "scripts/jsdocs"]
+})

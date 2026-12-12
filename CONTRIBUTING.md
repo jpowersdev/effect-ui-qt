@@ -60,7 +60,8 @@ pnpm test
 | `pnpm example`     | The counter                                               |
 | `pnpm tasks`       | The Qt half of the tasks example                          |
 | `pnpm test [files]`| vitest under qode, with Qt offscreen                      |
-| `pnpm check`       | Typecheck                                                 |
+| `pnpm check`       | Typecheck, with tsrs                                      |
+| `pnpm lint`        | oxlint, with every rule of the Effect language service    |
 | `pnpm build`       | Compile `src/` to `dist/`                                 |
 | `pnpm jsdocs --check` | Check the public JSDoc                                 |
 
@@ -148,8 +149,8 @@ cd site && pnpm install --ignore-workspace && pnpm dev
 
 ## CI and releases
 
-- `ci.yml` runs in the flake's shell: builds the patched add-on (cached), then `pnpm check`, `pnpm jsdocs --check`,
-  `pnpm build` and `pnpm test`.
+- `ci.yml` runs in the flake's shell: builds the patched add-on (cached), then `pnpm check`, `pnpm lint`,
+  `pnpm jsdocs --check`, `pnpm build` and `pnpm test`.
 - `desktop.yml` packs the package and installs it into `examples/desktop` on Linux, macOS and Windows with stock
   NodeGui, then typechecks and smoke-tests it on real widgets.
 - `site.yml` builds the site on pull requests and deploys it to GitHub Pages from `main`.

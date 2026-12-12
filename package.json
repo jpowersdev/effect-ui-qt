@@ -37,16 +37,18 @@
     "./*": {
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
-    }
+    },
+    "./internal/*": null
   },
   "files": [
     "dist",
     "src"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
     "build:addon": "node scripts/build-addon.mjs",
-    "check": "tsc --noEmit",
+    "check": "tsrs --noEmit",
+    "lint": "effect-tsgo oxlint",
     "jsdocs": "node scripts/jsdocs/bin.ts",
     "example": "$QODE examples/counter/main.ts",
     "test": "$QODE scripts/vitest.mjs",
@@ -64,11 +66,14 @@
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.0.3",
     "@effect/doctest": "4.2.1",
+    "@effect/tsgo": "0.76.2",
     "@effect/vitest": "4.2.1",
     "@nodegui/nodegui": "0.74.2",
     "@types/node": "^24.10.0",
     "effect": "4.2.1",
     "glob": "^14.0.8",
+    "oxlint": "1.97.0",
+    "tsrs": "7.1.0-rc.2",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
