@@ -24,7 +24,6 @@ import {
   QApplication,
   QCheckBox,
   QComboBox,
-  QDate,
   QDateEdit,
   type QDialog,
   QDoubleSpinBox,
@@ -58,6 +57,8 @@ import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import * as Dialogs from "../internal/dialogs.ts"
+import { parseIsoDate } from "../internal/kinds.ts"
+import { hasActionTrigger, hasSimulate, isAlive } from "../internal/nodegui.ts"
 import type * as Qt from "../Qt.ts"
 import * as QtHost from "../QtHost.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
@@ -205,8 +206,7 @@ const emit = (node: object, signal: string, ...args: ReadonlyArray<unknown>): vo
 type Simulating = QWidget & { simulate(kind: string, options?: object): boolean }
 
 /** `widget`, if NodeGui can synthesize input on it (this repo's patch adds that). */
-const simulator = (widget: QWidget): Simulating | undefined =>
-  typeof (widget as Partial<Simulating>).simulate === "function" ? widget as Simulating : undefined
+const simulator = (widget: QWidget): Simulating | undefined => hasSimulate ? widget as Simulating : undefined
 
 const simulated = (step: string, widget: QWidget): Simulating => {
   const simulating = simulator(widget)
@@ -302,7 +302,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     const reap = () => {
       for (const node of doomed.splice(0)) {
         // Qt deletes a node's children with it, and NodeGui then clears their wrappers.
-        if ((node as { native?: unknown }).native != null) node.delete()
+        if (isAlive(node)) node.delete()
       }
     }
     yield* Effect.addFinalizer(() => Effect.sync(reap))
@@ -485,8 +485,9 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
         }),
       setDate: (target, value) =>
         act(() => {
-          const [y, m, d] = Arr.map(Str.split(value, "-"), (part) => Number(part))
-          findAs("setDate", target, QDateEdit).setDate(new QDate(y!, m!, d!))
+          const parsed = parseIsoDate(value)
+          if (parsed === undefined) throw new Error(`QtTest.setDate: invalid ISO date ${Formatter.formatJson(value)}`)
+          findAs("setDate", target, QDateEdit).setDate(parsed)
         }),
       trigger: (text) =>
         act(() => {
@@ -495,7 +496,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
           if (action === undefined) {
             throw new Error(`QtTest.trigger: no action ${Formatter.formatJson(text)}`)
           }
-          if (typeof action.trigger === "function") {
+          if (hasActionTrigger) {
             return action.trigger()
           }
           const checked = action.isCheckable() ? !action.isChecked() : false

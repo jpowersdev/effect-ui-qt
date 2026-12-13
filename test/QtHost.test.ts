@@ -15,7 +15,7 @@ import { Component, UiSchema, type View } from "effect/ui"
 import { TestHost } from "effect/ui/testing"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
-import { Qt, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
+import { Qt, QtCommand, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
 import { QtPlay, QtTest } from "../src/testing/index.ts"
 
 const labelText = (widget: QWidget) => (widget as QLabel).text()
@@ -520,6 +520,23 @@ describe("removing a widget from its own event", () => {
       assert.deepStrictEqual(app.texts(), ["sent"])
       assert.isTrue(app.window.isVisible())
     }))
+
+  it.effect("survives removing a controlled input from its own input event", () =>
+    Effect.gen(function*() {
+      const app = yield* QtTest.mount(
+        flips((h, pressed) =>
+          h.view.children(
+            !pressed && h.input.key("field").value("a").on("input", Msg.Pressed()),
+            h.text.children(pressed ? "gone" : "present")
+          )
+        ),
+        {}
+      )
+      yield* app.type(only(app, QLineEdit), "b")
+      yield* app.settle
+      assert.deepStrictEqual(app.texts(), ["gone"])
+      assert.isTrue(app.window.isVisible())
+    }))
 })
 
 describe("hardening and lifecycle guarantees", () => {
@@ -701,4 +718,92 @@ describe("hardening and lifecycle guarantees", () => {
       assert.isTrue(play.root.model())
       // oxlint-disable-next-line effecttsgo/strict-effect-provide -- isolated TestHost test
     }).pipe(Effect.provide(Layer.empty.pipe(Layer.merge(TestHost.layer())))))
+
+  it.effect("releases click swallowing when a child removes its click handler", () =>
+    Effect.gen(function*() {
+      const ClickMsg = UiSchema.TaggedEnum({ Child: {}, Parent: {}, Detach: {} })
+      const App = Qt.component({
+        name: "UnwireClick",
+        model: Schema.Struct({ child: Schema.Finite, parent: Schema.Finite, listen: Schema.Boolean }),
+        message: ClickMsg
+      }).make({
+        init: () => ({ child: 0, parent: 0, listen: true }),
+        update: {
+          Child: ($) => $.evolve({ child: (n) => n + 1 }),
+          Parent: ($) => $.evolve({ parent: (n) => n + 1 }),
+          Detach: ($) => $.evolve({ listen: false })
+        },
+        view: (h, model) =>
+          h.view.attr("id", "parent").style({ width: 120, height: 60 }).on("click", ClickMsg.Parent()).children(
+            model.listen
+              ? h.view.attr("id", "child").style({ width: 100, height: 40 }).on("click", ClickMsg.Child())
+              : h.view.attr("id", "child").style({ width: 100, height: 40 })
+          )
+      })
+      const app = yield* QtTest.mount(App, {})
+      yield* app.click("#child")
+      assert.deepStrictEqual(app.root.model(), { child: 1, parent: 0, listen: true })
+      app.root.send(ClickMsg.Detach())
+      yield* app.settle
+      yield* app.click("#child")
+      assert.deepStrictEqual(app.root.model(), { child: 1, parent: 1, listen: false })
+    }))
+
+  it.effect("does not open dialogs when AbortSignal is already aborted", () =>
+    Effect.gen(function*() {
+      let opened = 0
+      const win = yield* QtHost.openWindow()
+      const ctx = QtHost.windowServices(win, {
+        onDialog: () => {
+          opened++
+        }
+      })
+      const host = Context.get(ctx, Qt.Host)
+      const signal = AbortSignal.abort()
+      const files = yield* Effect.promise(() => host.fileDialog({ mode: "open" }, signal))
+      const choice = yield* Effect.promise(() => host.messageBox({ text: "Hi", buttons: ["OK"] }, signal))
+      assert.deepStrictEqual(files, [])
+      assert.isUndefined(choice)
+      assert.strictEqual(opened, 0)
+    }))
+
+  it.effect("parents dialogs within the requesting root's window stack", () =>
+    Effect.gen(function*() {
+      const ModalMsg = UiSchema.TaggedEnum({ Ask: {}, Done: {} })
+      const Secondary = Qt.component({ name: "Secondary", model: Schema.Boolean, message: ModalMsg }).make({
+        init: () => true,
+        update: { Ask: ($) => $.model, Done: ($) => $.model },
+        view: (h) => h.view.children(h.window.title("Other Root").size(240, 120).children(h.text.children("Other")))
+      })
+      const Asker = Qt.component({ name: "Asker", model: Schema.Boolean, message: ModalMsg }).make({
+        init: () => false,
+        update: {
+          Ask: ($) => $.run(QtCommand.messageBox({ text: "Mine?", buttons: ["OK"] }, () => ModalMsg.Done())),
+          Done: () => true
+        },
+        view: (h) => h.view.children(h.button.on("clicked", ModalMsg.Ask()).children("Ask"))
+      })
+      const first = yield* QtTest.mount(Secondary, {})
+      const second = yield* QtTest.mount(Asker, {})
+      assert.strictEqual(first.windows().length, 1)
+      yield* second.click("Ask")
+      const dialog = second.dialog()
+      assert.isDefined(dialog)
+      assert.strictEqual(dialog!.parentWidget(), second.window)
+      yield* second.answerMessageBox(0)
+    }))
+
+  it.effect("validates widget ids, non-qss style values and tree node uniqueness", () =>
+    Effect.sync(() => {
+      const host = QtHost.makeHost()
+      const view = host.createElement("view", {}) as QWidget
+      assert.throws(() => host.setAttr(view, "id", "bad id"), /Invalid widget id/)
+      assert.throws(() => host.setAttr(view, "id", "a{b}"), /Invalid widget id/)
+      assert.throws(() => host.setProp(view, "style", { color: "red; background: blue" }), /style\.qss/)
+      const tree = host.createElement("tree", {})
+      assert.throws(() => host.setProp(tree, "nodes", [{ id: "dup" }, { id: "dup" }]), /Duplicate tree node id/)
+      const cycle: { id: string; children?: Array<any> } = { id: "root" }
+      cycle.children = [cycle]
+      assert.throws(() => host.setProp(tree, "nodes", [cycle]), /Circular tree node/)
+    }))
 })

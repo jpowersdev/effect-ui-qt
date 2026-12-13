@@ -20,6 +20,9 @@ import type * as Qt from "../Qt.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
 
 type Fire = (node: QWidget, name: string, payload: unknown) => boolean
+type Has = (node: QWidget, name: string) => boolean
+
+const dropEvents: ReadonlyArray<string> = ["dragenter", "dragleave", "drop"]
 
 export const pointerEvents: ReadonlySet<string> = new Set([
   "mousedown",
@@ -60,7 +63,7 @@ const after = { afterDefault: true }
 const wired = new WeakMap<QWidget, Set<string>>()
 
 /** Starts listening for pointer event `name` on `node`. Idempotent. */
-export const wire = (node: QWidget, name: string, fire: Fire): void => {
+export const wire = (node: QWidget, name: string, fire: Fire, has: Has): void => {
   let names = wired.get(node)
   if (names === undefined) wired.set(node, names = new Set())
   // `click` is built from press and release, so shares their listeners.
@@ -89,14 +92,16 @@ export const wire = (node: QWidget, name: string, fire: Fire): void => {
       // A press accepted here makes this widget take the release too.
       let pressed: Qt.MouseButton | undefined
       node.addEventListener(WidgetEventTypes.MouseButtonPress, (native: any) => {
+        if (!has(node, "click")) return
         const event = new QMouseEvent(native)
         pressed = buttons[event.button()] ?? "none"
         event.accept()
       }, after)
       node.addEventListener(WidgetEventTypes.MouseButtonRelease, (native: any) => {
+        if (pressed === undefined) return
         const payload = pointerOf(native)
         const inside = payload.x >= 0 && payload.y >= 0 && payload.x < node.width() && payload.y < node.height()
-        if (pressed === payload.button && inside) fire(node, "click", payload)
+        if (pressed === payload.button && inside && has(node, "click")) fire(node, "click", payload)
         pressed = undefined
       }, after)
       return
@@ -128,14 +133,22 @@ export const wire = (node: QWidget, name: string, fire: Fire): void => {
     case "dragenter":
     case "dragleave":
     case "drop":
-      return wireDrops(node, names, fire)
+      return wireDrops(node, names, fire, has)
   }
+}
+
+/** Updates drop acceptance on a widget that has drop listeners wired. */
+export const syncDrops = (node: QWidget, has: Has): void => {
+  if (wired.get(node)?.has("drops") !== true) return
+  const active = Arr.some(dropEvents, (name) => has(node, name))
+  node.setAcceptDrops(active)
+  if (node instanceof QAbstractScrollArea) node.viewport()?.setAcceptDrops(!active)
 }
 
 // Drops need the widget to accept drags; all three share these listeners.
 // The app owns a drop it listens for, so the widget's own drop handling (a
 // field inserting dropped text, a list refusing files) is skipped.
-const wireDrops = (node: QWidget, names: Set<string>, fire: Fire): void => {
+const wireDrops = (node: QWidget, names: Set<string>, fire: Fire, has: Has): void => {
   if (names.has("drops")) return
   names.add("drops")
   node.setAcceptDrops(true)
@@ -143,7 +156,9 @@ const wireDrops = (node: QWidget, names: Set<string>, fire: Fire): void => {
   // drops. A scroll area's viewport (a field's, a list's) would take it, out
   // of the host's reach: let the drag come to the widget instead.
   if (node instanceof QAbstractScrollArea) node.viewport()?.setAcceptDrops(false)
+  const hasAny = (): boolean => Arr.some(dropEvents, (name) => has(node, name))
   const take = (native: any): QDropEvent | undefined => {
+    if (!hasAny()) return undefined
     const event = new QDropEvent(native)
     const mime = event.mimeData()
     if (!mime.hasUrls() && !mime.hasText()) return undefined
@@ -161,6 +176,7 @@ const wireDrops = (node: QWidget, names: Set<string>, fire: Fire): void => {
     take(native)
   })
   node.addEventListener(WidgetEventTypes.DragLeave, () => {
+    if (!hasAny()) return
     node.setEventProcessed(true)
     fire(node, "dragleave", { x: 0, y: 0 })
   })

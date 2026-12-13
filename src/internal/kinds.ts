@@ -4,9 +4,12 @@
  * (`QtHost.ts`) is generic over these.
  */
 import {
+  EchoMode,
+  EditTrigger,
   FlexLayout,
   ItemDataRole,
   Orientation,
+  QAbstractItemViewSelectionBehavior,
   QAction,
   QCheckBox,
   QComboBox,
@@ -37,11 +40,14 @@ import {
   QTreeWidget,
   QTreeWidgetItem,
   QWidget,
-  type TextInteractionFlag
+  SelectionMode,
+  TextInteractionFlag,
+  WindowModality
 } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
-import * as Str from "effect/String"
+import * as Formatter from "effect/Formatter"
 import type * as Qt from "../Qt.ts"
+import { hasItemOwnership, hasTextCursor } from "./nodegui.ts"
 import { text } from "./text.ts"
 
 /** What a kind can ask of the host. */
@@ -106,23 +112,25 @@ const icon = (node: { setIcon(icon: QIcon): void }, value: unknown) => {
 
 const iso = (date: QDate): string => date.toString("yyyy-MM-dd")
 
-const toDate = (value: string): QDate => {
-  const [y, m, d] = Arr.map(Str.split(value, "-"), (part) => Number(part))
-  return new QDate(y ?? 2000, m ?? 1, d ?? 1)
+const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/
+
+export const parseIsoDate = (value: string): QDate | undefined => {
+  const match = isoDatePattern.exec(value)
+  if (match === null) return undefined
+  const date = new QDate(Number(match[1]), Number(match[2]), Number(match[3]))
+  return date.isValid() ? date : undefined
 }
 
 // -- data views: rebuilt from their props, keyed so selection survives ------
 
 // Stock NodeGui deletes an item when its JavaScript wrapper is collected,
 // even after a view took it: the view deletes it too, on a rebuild or when
-// it's destroyed, and collecting the wrapper then crashes. This repository's
-// NodeGui patch hands the item to Qt (it also adds `QWidget.simulate`, which
-// tells it's there). Without the patch, the host keeps every item's wrapper,
-// so it's never collected: the items are still freed, the wrappers leak.
-const patched = typeof (QWidget.prototype as { simulate?: unknown }).simulate === "function"
+// it's destroyed, and collecting the wrapper then crashes. Without the patch,
+// the host keeps every item's wrapper, so it's never collected: the items are
+// still freed, the wrappers leak.
 const retained: Array<QTreeWidgetItem | QTableWidgetItem> = []
 const owned = <A extends QTreeWidgetItem | QTableWidgetItem>(item: A): A => {
-  if (!patched) retained.push(item)
+  if (!hasItemOwnership) retained.push(item)
   return item
 }
 
@@ -132,7 +140,22 @@ const treeExpanded = new WeakMap<QTreeWidget, Set<string>>()
 const idOf = (item: QTreeWidgetItem | null | undefined): string =>
   item === null || item === undefined ? "" : item.data(0, ItemDataRole.UserRole).toString()
 
+const validateTree = (nodes: ReadonlyArray<Qt.TreeNode>): void => {
+  const ids = new Set<string>()
+  const active = new Set<Qt.TreeNode>()
+  const walk = (node: Qt.TreeNode) => {
+    if (active.has(node)) throw new Error(`Circular tree node: ${Formatter.formatJson(node.id)}`)
+    if (ids.has(node.id)) throw new Error(`Duplicate tree node id: ${Formatter.formatJson(node.id)}`)
+    ids.add(node.id)
+    active.add(node)
+    for (const child of node.children ?? []) walk(child)
+    active.delete(node)
+  }
+  for (const node of nodes) walk(node)
+}
+
 const buildTree = (tree: QTreeWidget, nodes: ReadonlyArray<Qt.TreeNode>): void => {
+  validateTree(nodes)
   const ids = new Map<string, QTreeWidgetItem>()
   const expanded = treeExpanded.get(tree) ?? new Set<string>()
   treeExpanded.set(tree, expanded)
@@ -202,8 +225,11 @@ export const kinds: Readonly<Record<string, Kind>> = {
     setText: (node: QLabel, value) => node.setText(value),
     props: {
       selectable: (node: QLabel, value) =>
-        // TextSelectableByMouse | TextSelectableByKeyboard, else LinksAccessibleByMouse.
-        node.setTextInteractionFlags((value === true ? 3 : 4) as TextInteractionFlag)
+        node.setTextInteractionFlags(
+          (value === true
+            ? TextInteractionFlag.TextSelectableByMouse | TextInteractionFlag.TextSelectableByKeyboard
+            : TextInteractionFlag.LinksAccessibleByMouse) as TextInteractionFlag
+        )
     }
   },
 
@@ -284,7 +310,9 @@ export const kinds: Readonly<Record<string, Kind>> = {
       },
       coerce: text
     },
-    props: { password: (node: QLineEdit, value) => node.setEchoMode(value === true ? 2 : 0) },
+    props: {
+      password: (node: QLineEdit, value) => node.setEchoMode(value === true ? EchoMode.Password : EchoMode.Normal)
+    },
     wire: (node: QLineEdit, ctx) => {
       // `textEdited` is the user's; `textChanged` also fires for setText.
       node.addEventListener("textEdited", (value: string) => {
@@ -306,7 +334,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
         const next = value as string
         // Stock NodeGui has no text cursor binding (this repo's patch adds
         // one): without it, the caret moves to the start.
-        if (typeof node.cursorPosition !== "function") return node.setPlainText(next)
+        if (!hasTextCursor) return node.setPlainText(next)
         const was = node.toPlainText()
         const cursor = node.cursorPosition()
         node.setPlainText(next)
@@ -427,7 +455,10 @@ export const kinds: Readonly<Record<string, Kind>> = {
     focusable: true,
     value: {
       read: (node: QDateEdit) => iso(node.date()),
-      write: (node: QDateEdit, value) => node.setDate(toDate(value as string)),
+      write: (node: QDateEdit, value) => {
+        const parsed = parseIsoDate(value as string)
+        if (parsed !== undefined) node.setDate(parsed)
+      },
       coerce: text
     },
     wire: (node: QDateEdit, ctx) => {
@@ -471,9 +502,9 @@ export const kinds: Readonly<Record<string, Kind>> = {
   table: {
     create: () => {
       const table = new QTableWidget(0, 0)
-      table.setEditTriggers(0) // read-only
-      table.setSelectionBehavior(1) // whole rows
-      table.setSelectionMode(1) // one at a time
+      table.setEditTriggers(EditTrigger.NoEditTriggers)
+      table.setSelectionBehavior(QAbstractItemViewSelectionBehavior.SelectRows)
+      table.setSelectionMode(SelectionMode.SingleSelection)
       return table
     },
     focusable: true,
@@ -581,8 +612,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
         const [width, height] = (value as readonly [number, number] | undefined) ?? [480, 320]
         node.resize(width, height)
       },
-      // Qt::ApplicationModal, else Qt::NonModal.
-      modal: (node: QMainWindow, value) => node.setProperty("windowModality", value === true ? 2 : 0)
+      modal: (node: QMainWindow, value) =>
+        node.setProperty("windowModality", value === true ? WindowModality.ApplicationModal : WindowModality.NonModal)
     }
   },
 

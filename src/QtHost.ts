@@ -13,12 +13,14 @@
  * @since 0.1.0
  */
 import {
+  ContextMenuPolicy,
   FlexLayout,
   QAbstractSpinBox,
   QAction,
   QApplication,
   QClipboardMode,
   QComboBox,
+  type QDialog,
   QGroupBox,
   QIcon,
   QKeyEvent,
@@ -37,6 +39,7 @@ import {
   QSystemTrayIcon,
   QTabWidget,
   QWidget,
+  ScrollBarPolicy,
   ShortcutContext,
   WidgetEventTypes
 } from "@nodegui/nodegui"
@@ -46,7 +49,6 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
-import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -58,10 +60,11 @@ import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
+import { isAlive } from "./internal/nodegui.ts"
 import * as Pointer from "./internal/pointer.ts"
 import * as Style from "./internal/style.ts"
 import { text } from "./internal/text.ts"
-import * as Windows from "./internal/windows.ts"
+import { makeWindowStack, type WindowStack } from "./internal/windows.ts"
 import * as Qt from "./Qt.ts"
 import * as QtKeyboard from "./QtKeyboard.ts"
 import * as QtSubscription from "./QtSubscription.ts"
@@ -113,6 +116,26 @@ const setterDefaults: Readonly<Record<string, unknown>> = {
   wordWrap: false
 }
 
+// Per-root activation stacks so dialogs never cross between independent roots.
+const windowStacks = new WeakMap<QMainWindow, WindowStack>()
+const stackFor = (window: QMainWindow | undefined): WindowStack => {
+  if (window === undefined) return makeWindowStack()
+  let stack = windowStacks.get(window)
+  if (stack === undefined) {
+    stack = makeWindowStack()
+    windowStacks.set(window, stack)
+  }
+  return stack
+}
+
+const isTraceEnabled = (): boolean => {
+  // oxlint-disable-next-line effecttsgo/process-env -- a debugging switch, read when a host is made, outside any fiber
+  const raw = process.env.QT_HOST_TRACE
+  if (raw === undefined) return false
+  const normalized = Str.toLowerCase(Str.trim(raw))
+  return normalized !== "" && normalized !== "0" && normalized !== "false"
+}
+
 // Keys that lay out a scrollView's children apply to its content widget.
 const contentKeys: ReadonlySet<string> = new Set([
   "flexDirection",
@@ -128,9 +151,6 @@ const contentKeys: ReadonlySet<string> = new Set([
   "paddingHorizontal",
   "paddingVertical"
 ])
-
-// Qt::CustomContextMenu.
-const CustomContextMenu = 3
 
 // For a widget Qt holds to the height it prefers (a vertical size policy of
 // Fixed), the horizontal policy its class sets for itself.
@@ -206,8 +226,9 @@ export interface MakeHostOptions {
  *
  * The host keeps the node tree itself and lays widgets out with NodeGui's
  * FlexLayout. It implements the optional `visible`, `unmounting`, `hot` and
- * `removeChildren` hooks. With the `QT_HOST_TRACE` environment variable set,
- * it logs each `insertBefore` and `remove` call the renderer makes to stderr.
+ * `removeChildren` hooks. With the `QT_HOST_TRACE` environment variable set
+ * (to a value other than `""`, `"0"` or `"false"`), it logs each
+ * `insertBefore` and `remove` call the renderer makes to stderr.
  *
  * @see {@link layer} and {@link run}, which build a host for a window they open.
  * @stability experimental
@@ -216,11 +237,11 @@ export interface MakeHostOptions {
  */
 export const makeHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
   const host = makeUntracedHost(options)
-  // oxlint-disable-next-line effecttsgo/process-env -- a debugging switch, read when a host is made, outside any fiber
-  return process.env.QT_HOST_TRACE === undefined ? host : traced(host)
+  return isTraceEnabled() ? traced(host) : host
 }
 
 const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
+  const windows = stackFor(options?.window)
   // The renderer reads structure back (`parentOf`, `nextOf`), so the host
   // keeps the tree itself: Qt only sees widgets, and NodeGui can't list a
   // layout's children.
@@ -246,6 +267,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   const overlays = new Set<Obj>()
   const shown = new WeakSet<object>()
   const menuBars = new WeakMap<QMainWindow, QMenuBar>()
+  const menuBarOwner = new WeakMap<QMenuBar, QMainWindow>()
   // Windows the host itself closes, so their close isn't offered for veto.
   const closing = new WeakSet<QMainWindow>()
   const contextMenuHosts = new WeakSet<QWidget>()
@@ -266,7 +288,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     if (!frozen.delete(container)) return
     // The window may be deleted by now, and its container with it: NodeGui
     // clears a wrapper when Qt deletes its object.
-    if ((container as { native?: unknown }).native == null) return
+    if (!isAlive(container)) return
     container.setUpdatesEnabled(true)
   }
 
@@ -422,6 +444,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     })
     node.addEventListener(WidgetEventTypes.FocusOut, () => {
       if (focused === node) focused = undefined
+      if (freed.has(node)) return
       fire(node, "blur", {})
     })
     node.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
@@ -439,7 +462,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
 
   // A `window` element: its close button asks the app, if it listens.
   const wireWindow = (window: QMainWindow): void => {
-    window.addEventListener(WidgetEventTypes.WindowActivate, () => Windows.raise(window))
+    window.addEventListener(WidgetEventTypes.WindowActivate, () => windows.raise(window))
     window.addEventListener(WidgetEventTypes.Close, (native: any) => {
       if (closing.has(window) || events.get(window)?.handlers.close === undefined) return
       new QKeyEvent(native).ignore()
@@ -452,12 +475,13 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   const hostContextMenu = (widget: QWidget): void => {
     if (contextMenuHosts.has(widget)) return
     contextMenuHosts.add(widget)
-    widget.setContextMenuPolicy(CustomContextMenu)
+    widget.setContextMenuPolicy(ContextMenuPolicy.CustomContextMenu)
     widget.addEventListener("customContextMenuRequested", (pos: { x: number; y: number }) => {
+      if (freed.has(widget)) return
       const menu = Option.getOrUndefined(
         Arr.findFirst(childrenOf(widget), (child) => tags.get(child as object) === "contextMenu")
       )
-      if (menu instanceof QMenu) menu.popup(widget.mapToGlobal(new QPoint(pos.x, pos.y)))
+      if (menu instanceof QMenu && !freed.has(menu)) menu.popup(widget.mapToGlobal(new QPoint(pos.x, pos.y)))
     })
   }
 
@@ -754,9 +778,19 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     const attached = isAttached(node)
     if (node instanceof QMenuBar) {
       const window = attached ? windowOf(node) : undefined
-      if (window !== undefined && menuBars.get(window) !== node) {
-        menuBars.set(window, node)
-        window.setMenuBar(node)
+      if (window !== undefined) {
+        if (menuBars.get(window) !== node) {
+          menuBars.set(window, node)
+          menuBarOwner.set(node, window)
+          window.setMenuBar(node)
+        }
+      } else {
+        const previous = menuBarOwner.get(node)
+        if (previous !== undefined) {
+          menuBarOwner.delete(node)
+          if (menuBars.get(previous) === node) menuBars.delete(previous)
+        }
+        node.hide()
       }
       return
     }
@@ -768,8 +802,8 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       else node.hide()
     }
     if (node instanceof QMainWindow) {
-      if (attached) Windows.raise(node)
-      else Windows.drop(node)
+      if (attached) windows.raise(node)
+      else windows.drop(node)
     }
   }
 
@@ -799,11 +833,19 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     if (node instanceof QScrollArea) scrollAreas.delete(node)
     if (isObj(node)) {
       freed.add(node)
+      pendingRevert.delete(node)
       if (node instanceof QWidget) {
         pendingFocus.delete(node)
         hidden.delete(node)
         stale.delete(node)
         reshown.delete(node)
+      }
+      if (node instanceof QMenuBar) {
+        const owner = menuBarOwner.get(node)
+        if (owner !== undefined) {
+          menuBarOwner.delete(node)
+          if (menuBars.get(owner) === node) menuBars.delete(owner)
+        }
       }
       overlays.delete(node)
       dirtyMenus.delete(node)
@@ -827,7 +869,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   const free = (node: Obj): void => {
     forget(node)
     if (node instanceof QMainWindow) {
-      Windows.drop(node)
+      windows.drop(node)
       closing.add(node)
       node.close()
     }
@@ -848,7 +890,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       if (node instanceof QScrollArea) {
         scrollAreas.add(node)
         // Content is fitted to the viewport's width: no sideways scrolling.
-        node.setHorizontalScrollBarPolicy(1)
+        node.setHorizontalScrollBarPolicy(ScrollBarPolicy.ScrollBarAlwaysOff)
         // After the area's own handling, which resizes its viewport.
         node.addEventListener(WidgetEventTypes.Resize, () => {
           if (scrollAreas.has(node)) fitScroll(node)
@@ -878,6 +920,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       if (!(node instanceof QWidget)) return
       touched(node)
       if (name === "id") {
+        if (value !== undefined) Style.assertValidId(value)
         // A styled widget keeps a name for its style to select on.
         node.setObjectName(value ?? (styled.has(node) ? nextName() : ""))
         // NodeGui's inline styles select on the objectName, so rebuild them.
@@ -1046,11 +1089,13 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       else events.set(node, { handlers, dispatch, options })
       if (handlers.keydown !== undefined) keyListening = true
       if (node instanceof QWidget) {
+        const has = (at: QWidget, event: string) => events.get(at)?.handlers[event] !== undefined
         for (const name in handlers) {
           if (Pointer.pointerEvents.has(name)) {
-            Pointer.wire(node, name, (at, event, payload) => fire(at, event, payload))
+            Pointer.wire(node, name, (at, event, payload) => fire(at, event, payload), has)
           }
         }
+        Pointer.syncDrops(node, has)
       }
     },
 
@@ -1119,7 +1164,7 @@ const traced = (host: Renderer.Host<HostNode>): Renderer.Host<HostNode> => {
     node === undefined
       ? "-"
       : node instanceof TextSlot
-      ? Formatter.formatJson(node.text)
+      ? `TextSlot(${node.text.length})`
       : `<${(node as object).constructor.name}>`
   const out = { ...host }
   for (const name of ["insertBefore", "remove"] as const) {
@@ -1222,6 +1267,7 @@ export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never
     Effect.gen(function*() {
       const closed = yield* Deferred.make<void>()
       const window = new QMainWindow()
+      windowStacks.set(window, makeWindowStack())
       if (options?.title !== undefined) window.setWindowTitle(options.title)
       window.resize(options?.width ?? 480, options?.height ?? 320)
       if (options?.styleSheet !== undefined) QApplication.instance().setStyleSheet(options.styleSheet)
@@ -1233,7 +1279,8 @@ export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never
     }),
     ({ window }) =>
       Effect.sync(() => {
-        Windows.drop(window)
+        windowStacks.get(window)?.drop(window)
+        windowStacks.delete(window)
         quitting.add(window)
         window.close()
         // Its close may be what ended the scope, and Qt is still delivering
@@ -1251,7 +1298,7 @@ export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never
  */
 export interface WindowServicesOptions {
   /** Hears each dialog a Command opens, such as for a test to answer it. */
-  readonly onDialog?: Dialogs.OnDialog | undefined
+  readonly onDialog?: ((dialog: QDialog) => void) | undefined
 }
 
 /**
@@ -1274,6 +1321,7 @@ export const windowServices = (
   { closed, root, window }: Window,
   options?: WindowServicesOptions
 ): Context.Context<Qt.Host> => {
+  const windows = stackFor(window)
   const listeners = new Map<string, Set<Listener>>()
   const done = () => Deferred.doneUnsafe(closed, Exit.void)
 
@@ -1323,7 +1371,7 @@ export const windowServices = (
     offer("resize", { width: size.width(), height: size.height() })
   })
   window.addEventListener(WidgetEventTypes.WindowActivate, () => {
-    Windows.raise(window)
+    windows.raise(window)
     offer("activation", { active: true })
   })
   window.addEventListener(WidgetEventTypes.WindowDeactivate, () => {
@@ -1345,7 +1393,7 @@ export const windowServices = (
       shortcut.setContext(ShortcutContext.WindowShortcut)
       shortcut.addEventListener("activated", listener)
       return () => {
-        if ((shortcut as { native?: unknown }).native == null) return
+        if (!isAlive(shortcut)) return
         shortcut.setEnabled(false)
         shortcut.deleteLater()
       }
@@ -1375,8 +1423,8 @@ export const windowServices = (
     readClipboard: (mode) => QApplication.clipboard()?.text(clipboardMode(mode)) ?? "",
     writeClipboard: (text, mode) => QApplication.clipboard()?.setText(text, clipboardMode(mode)),
     // Over the window the user is in: a `window` element's, else the main one.
-    fileDialog: (dialog, signal) => Dialogs.fileDialog(Windows.top(window), dialog, signal, options?.onDialog),
-    messageBox: (box, signal) => Dialogs.messageBox(Windows.top(window), box, signal, options?.onDialog),
+    fileDialog: (dialog, signal) => Dialogs.fileDialog(windows.top(window), dialog, signal, options?.onDialog),
+    messageBox: (box, signal) => Dialogs.messageBox(windows.top(window), box, signal, options?.onDialog),
     quit: done
   }).pipe(Context.add(QtSubscription.GlobalEvents, events))
 }

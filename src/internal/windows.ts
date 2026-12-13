@@ -1,28 +1,42 @@
 /**
- * The app's windows in the order they were last shown or activated, so a
- * dialog opens over the window the user is in: a `window` element's, not
- * always the main one.
+ * Tracks a root mount's windows (its main window and any `window` elements) in
+ * activation order, so a dialog opens over the window the user is in without
+ * crossing into another mounted root.
  */
 import type { QMainWindow } from "@nodegui/nodegui"
+import { isAlive } from "./nodegui.ts"
 
-const order: Array<QMainWindow> = []
-
-/** `window` was shown or activated: it's now on top. */
-export const raise = (window: QMainWindow): void => {
-  drop(window)
-  order.push(window)
+export interface WindowStack {
+  /** `window` was shown or activated: it's now on top. */
+  readonly raise: (window: QMainWindow) => void
+  /** `window` was hidden, closed or freed. */
+  readonly drop: (window: QMainWindow) => void
+  /** The topmost live, visible window in this root, else `fallback`. */
+  readonly top: (fallback: QMainWindow) => QMainWindow
 }
 
-/** `window` was hidden, closed or freed. */
-export const drop = (window: QMainWindow): void => {
-  const index = order.indexOf(window)
-  if (index >= 0) order.splice(index, 1)
-}
-
-/** The topmost visible window, else `fallback`. */
-export const top = (fallback: QMainWindow): QMainWindow => {
-  for (let i = order.length - 1; i >= 0; i--) {
-    if (order[i]!.isVisible()) return order[i]!
+export const makeWindowStack = (): WindowStack => {
+  const order: Array<QMainWindow> = []
+  const drop = (window: QMainWindow): void => {
+    const index = order.indexOf(window)
+    if (index >= 0) order.splice(index, 1)
   }
-  return fallback
+  return {
+    raise: (window) => {
+      drop(window)
+      order.push(window)
+    },
+    drop,
+    top: (fallback) => {
+      for (let i = order.length - 1; i >= 0; i--) {
+        const win = order[i]!
+        if (!isAlive(win)) {
+          order.splice(i, 1)
+          continue
+        }
+        if (win.isVisible()) return win
+      }
+      return fallback
+    }
+  }
 }
