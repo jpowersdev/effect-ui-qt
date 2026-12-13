@@ -10,9 +10,9 @@ import {
   QScrollArea,
   type QWidget
 } from "@nodegui/nodegui"
-import { Array as Arr, Context, Deferred, Effect, Layer, Option, Schema, String as Str } from "effect"
+import { Array as Arr, Context, Deferred, Effect, Exit, Layer, Option, Schema, String as Str } from "effect"
 import { Component, UiSchema, type View } from "effect/ui"
-import { TestHost } from "effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt, QtCommand, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
@@ -695,14 +695,17 @@ describe("hardening and lifecycle guarantees", () => {
       assert.deepStrictEqual(calls, ["first"])
     }))
 
-  it.effect("toggles checkable actions in QtPlay.click", () =>
+  it.effect("gates title() by tag, rejects tabs in QtPlay.activate, and toggles checkable actions in QtPlay.click", () =>
     Effect.gen(function*() {
       const ActionMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
       const App = Qt.component({ name: "CheckableAction", model: Schema.Boolean, message: ActionMsg }).make({
         init: () => false,
         update: { Toggled: (_, { checked }) => checked },
-        view: (h, checked) =>
-          h.view.children(
+        view: (h, checked) => {
+          // @ts-expect-error title() is gated to group, tab, window and menu tags
+          assert.isFunction(() => h.view.title("nope"))
+          return h.view.children(
+            h.tabs.children(h.tab.title("One").children(h.text.children("Page"))),
             h.menuBar.children(
               h.menu.title("File").children(
                 h.action.checkable(true).checked(checked).on(
@@ -712,8 +715,11 @@ describe("hardening and lifecycle guarantees", () => {
               )
             )
           )
+        }
       })
       const play = yield* QtPlay.make(App, {})
+      const exit = yield* Effect.exit(play.activate(Locator.tag("tabs"), 0))
+      assert.isTrue(Exit.isFailure(exit))
       yield* play.click("Auto Save")
       assert.isTrue(play.root.model())
       // oxlint-disable-next-line effecttsgo/strict-effect-provide -- isolated TestHost test

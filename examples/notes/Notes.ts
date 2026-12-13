@@ -261,7 +261,7 @@ export const Notes = Qt.component({
         color: Qt.palette("placeholder-text")
       })
         .children(`${model.notes.length} notes · ${model.status}`),
-      h.trayIcon.icon(icon).tooltip("Notes").on("activated", M.ActivatedTray()).children(
+      h.trayIcon.icon(icon).tooltip("Notes").on("activate", M.ActivatedTray()).children(
         h.menu.children(h.action.on("triggered", M.PressedQuit()).children("Quit Notes"))
       ),
       model.about && h.window.title("About Notes").size(320, 150).modal(true).on("close", M.ClosedAbout()).children(

@@ -666,7 +666,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     props: { icon },
     wire: (node: QSystemTrayIcon, ctx) => {
       node.addEventListener("activated", (reason: number) => {
-        ctx.fire(node, "activated", { reason: trayReasons[reason] ?? "unknown" })
+        ctx.fire(node, "activate", { reason: trayReasons[reason] ?? "unknown" })
       })
     }
   }
