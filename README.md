@@ -35,6 +35,8 @@ only a nod to Effect's.
   `QtTest` mounts it on real widgets offscreen, then clicks, types and picks as a user does.
 - **Hot reload.** Edit a component while its window is open, and it keeps its state.
 
+![The tasks example sharing one Effect UI Model and update between Qt desktop and React Native](docs/tasks-two-hosts.png)
+
 ## Quick start
 
 With npm:
