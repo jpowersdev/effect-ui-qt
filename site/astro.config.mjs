@@ -8,7 +8,38 @@ export default defineConfig({
     starlight({
       title: "effect-ui-qt",
       description: "A desktop host for Effect UI: Linux, macOS and Windows apps, rendered with Qt 6 through NodeGui.",
+      favicon: "/favicon.svg",
       logo: { src: "../assets/icon.svg" },
+      head: [
+        {
+          tag: "meta",
+          attrs: {
+            property: "og:image",
+            content: "https://jpowersdev.github.io/effect-ui-qt/social-preview.png"
+          }
+        },
+        {
+          tag: "meta",
+          attrs: {
+            property: "og:image:alt",
+            content: "effect-ui-qt — Qt 6 desktop host for Effect UI on Linux, macOS and Windows"
+          }
+        },
+        {
+          tag: "meta",
+          attrs: {
+            name: "twitter:card",
+            content: "summary_large_image"
+          }
+        },
+        {
+          tag: "meta",
+          attrs: {
+            name: "twitter:image",
+            content: "https://jpowersdev.github.io/effect-ui-qt/social-preview.png"
+          }
+        }
+      ],
       customCss: ["./src/styles/theme.css"],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/jpowersdev/effect-ui-qt" }],
       editLink: { baseUrl: "https://github.com/jpowersdev/effect-ui-qt/edit/main/site/" },
