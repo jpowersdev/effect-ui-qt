@@ -7,17 +7,11 @@
  * after Qt's own handling and accepting there makes an event reach the
  * innermost element with a handler and stop.
  */
-import {
-  QAbstractScrollArea,
-  QDropEvent,
-  QMouseEvent,
-  QWheelEvent,
-  type QWidget,
-  WidgetEventTypes
-} from "@nodegui/nodegui"
+import type { QDropEvent, QWidget, WidgetEventTypes } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
+import { nodegui } from "./nodegui.ts"
 
 type Fire = (node: QWidget, name: string, payload: unknown) => boolean
 type Has = (node: QWidget, name: string) => boolean
@@ -48,6 +42,7 @@ const modifiers = (bits: number) => ({
 })
 
 const pointerOf = (native: unknown): Qt.PointerPayload => {
+  const { QMouseEvent } = nodegui()
   const event = new QMouseEvent(native as any)
   const at = event.position()
   return {
@@ -64,6 +59,7 @@ const wired = new WeakMap<QWidget, Set<string>>()
 
 /** Starts listening for pointer event `name` on `node`. Idempotent. */
 export const wire = (node: QWidget, name: string, fire: Fire, has: Has): void => {
+  const { QMouseEvent, QWheelEvent, WidgetEventTypes } = nodegui()
   let names = wired.get(node)
   if (names === undefined) wired.set(node, names = new Set())
   // `click` is built from press and release, so shares their listeners.
@@ -140,6 +136,7 @@ export const wire = (node: QWidget, name: string, fire: Fire, has: Has): void =>
 /** Updates drop acceptance on a widget that has drop listeners wired. */
 export const syncDrops = (node: QWidget, has: Has): void => {
   if (wired.get(node)?.has("drops") !== true) return
+  const { QAbstractScrollArea } = nodegui()
   const active = Arr.some(dropEvents, (name) => has(node, name))
   node.setAcceptDrops(active)
   if (node instanceof QAbstractScrollArea) node.viewport()?.setAcceptDrops(!active)
@@ -150,6 +147,7 @@ export const syncDrops = (node: QWidget, has: Has): void => {
 // field inserting dropped text, a list refusing files) is skipped.
 const wireDrops = (node: QWidget, names: Set<string>, fire: Fire, has: Has): void => {
   if (names.has("drops")) return
+  const { QAbstractScrollArea, QDropEvent, WidgetEventTypes } = nodegui()
   names.add("drops")
   node.setAcceptDrops(true)
   // Qt delivers a drag to the deepest widget under the pointer that accepts

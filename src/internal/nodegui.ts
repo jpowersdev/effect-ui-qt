@@ -1,8 +1,62 @@
 /**
- * Runtime probes for `@nodegui/nodegui` objects and the optional methods added
- * by `patches/@nodegui__nodegui.patch`.
+ * Lazy loader and runtime probes for `@nodegui/nodegui`.
+ *
+ * Deferring the native addon load until `QtHost` or `QtTest` actually runs
+ * lets `@jpowersdev/effect-ui-qt` and `@jpowersdev/effect-ui-qt/testing` be
+ * imported under plain `node` (for example, `vitest` running `QtPlay` tests)
+ * without requiring `qode`.
  */
-import { QAction, QPlainTextEdit, QWidget } from "@nodegui/nodegui"
+import type * as NG from "@nodegui/nodegui"
+import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
+import * as NodeModule from "node:module"
+
+export type NodeGui = typeof NG
+
+let cached: NodeGui | undefined
+
+const wrapLoadError = (error: unknown): Error => {
+  const message = error instanceof Error ? error.message : String(error)
+  if (Str.includes(message, "qode_argv") || Str.includes(message, "ERR_DLOPEN_FAILED")) {
+    return new Error(
+      "@jpowersdev/effect-ui-qt: QtHost and QtTest require qode (start with `npx qode ...`), not node. For Qt-free tests under node, use QtPlay.",
+      { cause: error }
+    )
+  }
+  return error instanceof Error ? error : new Error(message, { cause: error })
+}
+
+/** Whether `@nodegui/nodegui` has been loaded in this process. */
+export const isLoaded = (): boolean => cached !== undefined
+
+/** Loads `@nodegui/nodegui` once via static `import()` (bundler-friendly). */
+export const loadNodeGui: Effect.Effect<NodeGui> = Effect.suspend(() =>
+  cached !== undefined
+    ? Effect.succeed(cached)
+    : Effect.promise(() =>
+      import("@nodegui/nodegui").then(
+        (mod) => (cached = mod),
+        (error) => {
+          throw wrapLoadError(error)
+        }
+      )
+    )
+)
+
+/**
+ * Returns the loaded `@nodegui/nodegui` module synchronously, falling back to
+ * `createRequire` if a synchronous entrypoint such as `QtHost.makeHost` was
+ * called before `loadNodeGui`.
+ */
+export const nodegui = (): NodeGui => {
+  if (cached !== undefined) return cached
+  try {
+    cached = NodeModule.createRequire(import.meta.url)("@nodegui/nodegui") as NodeGui
+    return cached
+  } catch (error) {
+    throw wrapLoadError(error)
+  }
+}
 
 /**
  * Whether a NodeGui wrapper still points to a live Qt object. NodeGui clears
@@ -11,14 +65,16 @@ import { QAction, QPlainTextEdit, QWidget } from "@nodegui/nodegui"
 export const isAlive = (node: object): boolean => (node as { native?: unknown }).native != null
 
 /** Whether the NodeGui patch's `QWidget.simulate` test helper is present. */
-export const hasSimulate = typeof (QWidget.prototype as { simulate?: unknown }).simulate === "function"
+export const hasSimulate = (): boolean =>
+  typeof (nodegui().QWidget.prototype as { simulate?: unknown }).simulate === "function"
 
 /** Whether the NodeGui patch's `QPlainTextEdit.cursorPosition` binding is present. */
-export const hasTextCursor = typeof (QPlainTextEdit.prototype as { cursorPosition?: unknown }).cursorPosition ===
-  "function"
+export const hasTextCursor = (): boolean =>
+  typeof (nodegui().QPlainTextEdit.prototype as { cursorPosition?: unknown }).cursorPosition === "function"
 
 /** Whether the NodeGui patch's `QAction.trigger` binding is present. */
-export const hasActionTrigger = typeof (QAction.prototype as { trigger?: unknown }).trigger === "function"
+export const hasActionTrigger = (): boolean =>
+  typeof (nodegui().QAction.prototype as { trigger?: unknown }).trigger === "function"
 
 /**
  * Whether NodeGui transfers `QTreeWidgetItem` / `QTableWidgetItem` ownership
@@ -27,4 +83,4 @@ export const hasActionTrigger = typeof (QAction.prototype as { trigger?: unknown
  * (a runtime patch hunk rather than a test-only one) so dropping `simulate`
  * doesn't silently break item ownership.
  */
-export const hasItemOwnership = hasTextCursor
+export const hasItemOwnership = (): boolean => hasTextCursor()

@@ -12,36 +12,20 @@
  * @stability experimental
  * @since 0.1.0
  */
-import {
-  ContextMenuPolicy,
+import type {
   FlexLayout,
-  QAbstractSpinBox,
   QAction,
-  QApplication,
   QClipboardMode,
-  QComboBox,
-  type QDialog,
+  QDialog,
   QGroupBox,
-  QIcon,
-  QKeyEvent,
-  QKeySequence,
-  QLineEdit,
   QMainWindow,
-  QMenu,
   QMenuBar,
-  type QObject,
-  QPlainTextEdit,
-  QPoint,
-  QPushButton,
+  QObject,
   QScrollArea,
-  QShortcut,
   QSizePolicyPolicy,
   QSystemTrayIcon,
   QTabWidget,
-  QWidget,
-  ScrollBarPolicy,
-  ShortcutContext,
-  WidgetEventTypes
+  QWidget
 } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
@@ -59,8 +43,8 @@ import type * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import * as Dialogs from "./internal/dialogs.ts"
-import { type Ctx, type Kind, kinds } from "./internal/kinds.ts"
-import { isAlive } from "./internal/nodegui.ts"
+import { type Ctx, getKinds, type Kind } from "./internal/kinds.ts"
+import { isAlive, isLoaded, loadNodeGui, nodegui } from "./internal/nodegui.ts"
 import * as Pointer from "./internal/pointer.ts"
 import * as Style from "./internal/style.ts"
 import { text } from "./internal/text.ts"
@@ -94,10 +78,15 @@ type HostNode = Obj | TextSlot
 
 type Parent = Obj
 
-const isObj = (node: unknown): node is Obj =>
-  node instanceof QWidget || node instanceof QAction || node instanceof QSystemTrayIcon
+const isObj = (node: unknown): node is Obj => {
+  const { QAction, QSystemTrayIcon, QWidget } = nodegui()
+  return node instanceof QWidget || node instanceof QAction || node instanceof QSystemTrayIcon
+}
 
-const isEditable = (node: QWidget | undefined): boolean => node instanceof QLineEdit || node instanceof QPlainTextEdit
+const isEditable = (node: QWidget | undefined): boolean => {
+  const { QLineEdit, QPlainTextEdit } = nodegui()
+  return node instanceof QLineEdit || node instanceof QPlainTextEdit
+}
 
 const setterOf = (name: string): string => `set${Str.capitalize(name)}`
 
@@ -154,14 +143,16 @@ const contentKeys: ReadonlySet<string> = new Set([
 
 // For a widget Qt holds to the height it prefers (a vertical size policy of
 // Fixed), the horizontal policy its class sets for itself.
-const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined =>
-  node instanceof QPushButton || node instanceof QAbstractSpinBox
+const fixedHeight = (node: QWidget): QSizePolicyPolicy | undefined => {
+  const { QAbstractSpinBox, QComboBox, QLineEdit, QPushButton, QSizePolicyPolicy } = nodegui()
+  return node instanceof QPushButton || node instanceof QAbstractSpinBox
     ? QSizePolicyPolicy.Minimum
     : node instanceof QLineEdit
     ? QSizePolicyPolicy.Expanding
     : node instanceof QComboBox
     ? QSizePolicyPolicy.Preferred
     : undefined
+}
 
 // NodeGui scopes an inline style to the widget's objectName (`#name`), and
 // names a widget that has none with a cuid2 id, which takes it about 85 µs:
@@ -241,6 +232,26 @@ export const makeHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => 
 }
 
 const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> => {
+  const {
+    ContextMenuPolicy,
+    FlexLayout,
+    QAction,
+    QGroupBox,
+    QIcon,
+    QKeyEvent,
+    QMainWindow,
+    QMenu,
+    QMenuBar,
+    QPoint,
+    QScrollArea,
+    QSizePolicyPolicy,
+    QSystemTrayIcon,
+    QTabWidget,
+    QWidget,
+    ScrollBarPolicy,
+    WidgetEventTypes
+  } = nodegui()
+  const kinds = getKinds()
   const windows = stackFor(options?.window)
   // The renderer reads structure back (`parentOf`, `nextOf`), so the host
   // keeps the tree itself: Qt only sees widgets, and NodeGui can't list a
@@ -1241,13 +1252,16 @@ export interface Window {
 type Listener = (payload: any, preventDefault: () => void) => void
 
 const mapRect = (node: QWidget, root: QWidget): Qt.Rect => {
+  const { QPoint } = nodegui()
   const origin = node.mapTo(root, new QPoint(0, 0))
   const size = node.size()
   return { x: origin.x(), y: origin.y(), width: size.width(), height: size.height() }
 }
 
-const clipboardMode = (mode: Qt.ClipboardMode): QClipboardMode =>
-  mode === "selection" ? QClipboardMode.Selection : QClipboardMode.Clipboard
+const clipboardMode = (mode: Qt.ClipboardMode): QClipboardMode => {
+  const { QClipboardMode } = nodegui()
+  return mode === "selection" ? QClipboardMode.Selection : QClipboardMode.Clipboard
+}
 
 // Windows closing because the app quit: their close isn't offered for veto.
 const quitting = new WeakSet<QMainWindow>()
@@ -1274,6 +1288,7 @@ const quitting = new WeakSet<QMainWindow>()
 export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.gen(function*() {
+      const { FlexLayout, QMainWindow, QWidget } = yield* loadNodeGui
       const closed = yield* Deferred.make<void>()
       const window = new QMainWindow()
       windowStacks.set(window, makeWindowStack())
@@ -1331,7 +1346,8 @@ export const makeWindowServices = (
   options?: WindowServicesOptions
 ): Effect.Effect<Context.Context<Qt.Host>, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.sync(() => {
+    Effect.gen(function*() {
+      const { QApplication, QKeyEvent, QKeySequence, QShortcut, ShortcutContext, WidgetEventTypes } = yield* loadNodeGui
       const windows = stackFor(window)
       const listeners = new Map<string, Set<Listener>>()
       const done = () => Deferred.doneUnsafe(closed, Exit.void)
@@ -1450,6 +1466,7 @@ export const makeWindowServices = (
     ({ onActivate, onClose, onDeactivate, onKeyPress, onResize }) =>
       Effect.sync(() => {
         if (!isAlive(window)) return
+        const { WidgetEventTypes } = nodegui()
         window.removeEventListener(WidgetEventTypes.Close, onClose)
         window.removeEventListener(WidgetEventTypes.KeyPress, onKeyPress)
         window.removeEventListener(WidgetEventTypes.Resize, onResize)
@@ -1516,6 +1533,7 @@ export const layer = (
 ): Layer.Layer<Renderer.Renderer | Qt.Host | MainWindow> =>
   Layer.effectContext(
     Effect.gen(function*() {
+      const { QApplication } = yield* loadNodeGui
       const win = yield* openWindow(options)
       if (options?.applicationStyleSheet !== undefined) {
         yield* Effect.sync(() => QApplication.instance().setStyleSheet(options.applicationStyleSheet!))
@@ -1621,6 +1639,7 @@ export const run = <Name extends string, Props, Model, Msg, Events, R, V extends
 ): Effect.Effect<void, never, Exclude<R | RF | RP, Qt.Host>> =>
   Effect.scoped(
     Effect.gen(function*() {
+      const { QApplication } = yield* loadNodeGui
       const win = yield* openWindow(options?.window)
       if (options?.applicationStyleSheet !== undefined) {
         yield* Effect.sync(() => QApplication.instance().setStyleSheet(options.applicationStyleSheet!))
@@ -1641,4 +1660,6 @@ export const run = <Name extends string, Props, Model, Msg, Events, R, V extends
       })
       yield* Deferred.await(win.closed)
     })
-  ).pipe(Effect.ensuring(Effect.sync(() => QApplication.instance().quit()))) as any
+  ).pipe(Effect.ensuring(Effect.sync(() => {
+    if (isLoaded()) nodegui().QApplication.instance().quit()
+  }))) as any
