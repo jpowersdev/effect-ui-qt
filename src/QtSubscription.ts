@@ -272,11 +272,12 @@ export const shortcuts = <const Rows extends ReadonlyArray<Shortcut<unknown>>>(
     "@jpowersdev/effect-ui-qt/shortcuts",
     Arr.map(table, (row) => row.keys),
     table,
-    (context, { emit, enter, fail }) => {
+    (context, { drawn, emit, enter, fail }) => {
       const events = Context.get(context, GlobalEvents)
       const offs = Arr.map(table, ({ keys }) =>
         events.shortcut(keys, () =>
           enter((latest) => {
+            if (!drawn()) return
             try {
               const row = Arr.findFirst(latest, (r) => r.keys === keys)
               hear(Option.isSome(row))

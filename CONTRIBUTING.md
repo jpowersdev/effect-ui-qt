@@ -114,6 +114,7 @@ add-on from source. The plan is to send it upstream.
 
 The host implements these optional `Renderer.Host` hooks:
 
+- `visible` hides non-displayed subtrees and inactive tab pages from global key and shortcut subscriptions.
 - `unmounting` holds the window's last frame while a mount closes.
 - `hot` turns on hot reload.
 - `removeChildren` removes a parent's children in one pass.

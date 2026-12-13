@@ -281,6 +281,25 @@ const qtHost = (base: Renderer.Host<TestHost.TestNode>, focus: Focus): Renderer.
     if (name === "focused") focus.pending.set(node as TestHost.TestElement, Boolean(value))
     base.setProp(node, name, value)
   },
+  visible(node) {
+    let at: TestHost.TestNode | undefined = node
+    while (at !== undefined) {
+      if (at._tag === "Element") {
+        if (at.props.visible === false) return false
+        const parent: TestHost.TestElement | undefined = at.parent
+        if (parent !== undefined && parent.tag === "tabs" && at.tag === "tab") {
+          let index = 0
+          for (const sibling of parent.children) {
+            if (sibling === at) break
+            if (sibling._tag === "Element" && sibling.tag === "tab") index++
+          }
+          if (Number(parent.props.selectedIndex ?? 0) !== index) return false
+        }
+      }
+      at = at.parent
+    }
+    return base.visible?.(node) ?? true
+  },
   commit() {
     base.commit?.()
     focus.commit()
@@ -364,7 +383,9 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
           element.props.checked = checked
           action.send(element, "change", { checked })
         } else if (element.tag === "action") {
-          action.send(element, "triggered", { checked: false })
+          const checked = element.props.checkable === true ? element.props.checked !== true : false
+          if (element.props.checkable === true) element.props.checked = checked
+          action.send(element, "triggered", { checked })
         } else if (!Rec.has(element.handlers, "clicked") && Rec.has(element.handlers, "click")) {
           action.send(element, "click", {
             x: 0,
