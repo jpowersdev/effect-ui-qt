@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.2.2
+
+### Patch Changes
+
+- [#44](https://github.com/jpowersdev/effect-ui-qt/pull/44) [`641ea13`](https://github.com/jpowersdev/effect-ui-qt/commit/641ea130f0d5981cf27e637827102f34d3e94af8) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Use absolute GitHub URLs for images and repository links in `README.md` so they render on npmjs.com, and point `package.json`'s `homepage` to the documentation site.
+
 ## 0.2.1
 
 ### Patch Changes
