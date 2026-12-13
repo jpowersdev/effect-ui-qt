@@ -102,7 +102,7 @@ node. macOS and Windows need nothing else. Linux needs x86_64 and glibc 2.38 or 
 
 **It works, and it's early.** Effect UI itself is still unstable, so a change there can force a
 breaking change here. It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
-CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
+CI runs the Effect Universe example on Linux, macOS (Apple silicon) and Windows (x64), and the full
 test suite on Linux. An app gets stock NodeGui, which works with a few limits; this repository
 develops against [a patched one](https://github.com/jpowersdev/effect-ui-qt/blob/main/CONTRIBUTING.md#the-nodegui-patch).
 

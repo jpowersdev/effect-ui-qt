@@ -10,7 +10,7 @@ the CMake project in its `packaging` folder. Copy that folder into an app to use
 `npm install --save-dev esbuild`:
 
 ```sh
-cmake -S packaging -B build/cmake -DAPP_NAME=Checklist -DAPP_ENTRY=main.ts
+cmake -S packaging -B build/cmake -DAPP_NAME="Effect Universe" -DAPP_ENTRY=main.ts
 cmake --build build/cmake --config Release
 cpack -C Release --config build/cmake/CPackConfig.cmake -B build
 ```
