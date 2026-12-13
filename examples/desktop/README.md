@@ -18,7 +18,7 @@ against the package built from that change, and keeps the screenshots as run art
 ## Packaging
 
 ```sh
-npm run package   # a disk image on a Mac, an AppImage on Linux, in build/
+npm run package   # a .dmg on macOS, an .exe installer on Windows, an AppImage on Linux, in build/
 ```
 
 [Packaging](https://jpowersdev.github.io/effect-ui-qt/guides/packaging/) explains `packaging/`.
