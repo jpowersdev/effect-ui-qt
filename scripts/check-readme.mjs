@@ -80,6 +80,7 @@ try {
     execFileSync(qode, [runFile], {
       cwd: root,
       stdio: "inherit",
+      timeout: 15_000,
       env: { ...process.env, QT_QPA_PLATFORM: "offscreen" }
     })
     console.log("Ran README.md Counter example offscreen under qode.")
