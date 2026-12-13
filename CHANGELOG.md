@@ -1,5 +1,17 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.1.12
+
+### Patch Changes
+
+- [#38](https://github.com/jpowersdev/effect-ui-qt/pull/38) [`0afc08f`](https://github.com/jpowersdev/effect-ui-qt/commit/0afc08ff930ca93b337a837a1b044d13adaf6db9) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Harden dialog, pointer, teardown, and style boundaries: scope dialog parenting per root window stack, short-circuit pre-aborted `AbortSignal` dialogs and settle `QMessageBox` on `Hide`, stop `click`/`drop` listeners from swallowing events after handler removal, clear `pendingRevert` and detached `QMenuBar` state on teardown, inline `WindowServicesOptions.onDialog`'s type, validate widget `id` selectors, non-`qss` style values, ISO dates, and tree node uniqueness/acyclicity, gate `QT_HOST_TRACE` on non-falsy values with redacted text lengths, and centralize NodeGui patch capability probes.
+
+- [#38](https://github.com/jpowersdev/effect-ui-qt/pull/38) [`eddc3de`](https://github.com/jpowersdev/effect-ui-qt/commit/eddc3dea1b90adad9cca9e5f930d2fc828258535) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Fix three `QtHost` prop and style update bugs: invalidate the object-prop cache when a prop is removed so re-applying the same `options`, `style`, `items`, `rows`, `columns` or `nodes` succeeds; restore default Qt values when setter-backed props (`enabled`, `readOnly`, `placeholder`, `tooltip`, `step`, `prefix`, `suffix`, `wordWrap`) are omitted; and bypass NodeGui's `setInlineStyle` memoization after an `id` rename so painted inline styles keep matching the widget's new `objectName`.
+
+- [#38](https://github.com/jpowersdev/effect-ui-qt/pull/38) [`d665574`](https://github.com/jpowersdev/effect-ui-qt/commit/d6655740a87f67fc2ae054fcfaeb2ae4369345ae) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Implement `Renderer.Host.visible` on `QtHost` and `QtPlay`, honor `drawn()` in `QtSubscription.shortcuts`, derive `editable` from `window.focusWidget()` on window key presses, wire `QtHost.layer` services before `show()`/`onOpen`, defer `QShortcut` deletion with `deleteLater()`, match `TestQtEvents` listener-unsubscribe parity in `QtHost`, and toggle checkable actions in `QtPlay.click`.
+
+- [#38](https://github.com/jpowersdev/effect-ui-qt/pull/38) [`a196c31`](https://github.com/jpowersdev/effect-ui-qt/commit/a196c31acf5f76a8daa129eaa2d7fc6a6eb0488c) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Harden `QtHot.watch` (per-path watcher acquisition so partial failures don't leak, `FSWatcher` error listeners, serialized per-file reloads, post-close swap guards, skipping `node_modules`/dot-directories, and reporting `"restart"` on entry-module edits without re-executing `main.ts`), bound `QtKeyboard.keyName` (`<= 0x10FFFF`) and `keyCode` (`f1`–`f35` plus `0x...` hex round-tripping), tie `QtCommand` dialog schemas directly to `Qt`'s option interfaces, stamp `scripts/build-addon.mjs` with the patch hash and `QT_INSTALL_DIR`, and check `snprintf` bounds in `examples/desktop/packaging/launcher.c`.
+
 ## 0.1.11
 
 ### Patch Changes
