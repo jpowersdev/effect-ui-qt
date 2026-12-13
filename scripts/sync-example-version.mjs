@@ -1,4 +1,4 @@
-// Keeps examples/desktop/package.json's @jpowersdev/effect-ui-qt version range
+// Keeps examples/effect-universe/package.json's @jpowersdev/effect-ui-qt version range
 // in sync with the root package version during `changeset version`.
 import * as Str from "effect/String"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -13,7 +13,7 @@ if (versionMatch === null || versionMatch[1] === undefined) {
 }
 const version = versionMatch[1]
 
-const desktopPkgPath = path.join(root, "examples", "desktop", "package.json")
+const desktopPkgPath = path.join(root, "examples", "effect-universe", "package.json")
 const desktopPkg = readFileSync(desktopPkgPath, "utf8")
 const pattern = /("@jpowersdev\/effect-ui-qt":\s*")[^"]+(")/
 if (!pattern.test(desktopPkg)) {
@@ -22,5 +22,5 @@ if (!pattern.test(desktopPkg)) {
 const updated = Str.replace(desktopPkg, pattern, `$1^${version}$2`)
 if (updated !== desktopPkg) {
   writeFileSync(desktopPkgPath, updated)
-  console.log(`Updated examples/desktop/package.json to @jpowersdev/effect-ui-qt@^${version}`)
+  console.log(`Updated examples/effect-universe/package.json to @jpowersdev/effect-ui-qt@^${version}`)
 }

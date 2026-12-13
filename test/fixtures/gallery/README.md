@@ -2,7 +2,7 @@
 
 A tour of the widgets beyond the basics, on three tabs.
 
-![The gallery on KDE Plasma](../../docs/gallery-plasma.png)
+![The gallery on KDE Plasma](../../../docs/gallery-plasma.png)
 
 ## What it shows
 
@@ -14,7 +14,7 @@ A tour of the widgets beyond the basics, on three tabs.
 ## Run it
 
 From the repository root, in the flake's dev shell (see
-[CONTRIBUTING.md](../../CONTRIBUTING.md)):
+[CONTRIBUTING.md](../../../CONTRIBUTING.md)):
 
 ```sh
 pnpm gallery

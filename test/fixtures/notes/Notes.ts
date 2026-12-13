@@ -8,14 +8,14 @@ import { readFile, writeFile } from "node:fs/promises"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
-import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
+import { Qt, QtCommand, QtSubscription } from "../../../src/index.ts"
 
 export const Note = Schema.Struct({ title: Schema.String, body: Schema.String })
 export type Note = typeof Note.Type
 
 export const NotesFile = Schema.Struct({ notes: Schema.Array(Note) })
 
-const icon = fileURLToPath(new URL("../../assets/icon.svg", import.meta.url))
+const icon = fileURLToPath(new URL("../../../assets/icon.svg", import.meta.url))
 
 export const NotesModel = Schema.Struct({
   notes: Schema.Array(Note),

@@ -9,8 +9,8 @@ import { spawn } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- effect's Path needs @effect/platform-node, which this package doesn't depend on
+import { Qt, QtCommand, QtSubscription } from "@jpowersdev/effect-ui-qt"
 import { join } from "node:path"
-import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
 
 const CATALOG_URL = "https://raw.githubusercontent.com/jpowersdev/effect-universe/main/data/catalog.json"
 

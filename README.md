@@ -24,7 +24,7 @@ only a nod to Effect's.
 ## Highlights
 
 - **Linux, macOS and Windows from one codebase.** CI runs the
-  [checklist example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/desktop) on all three, installed from the package as your app
+  [Effect Universe example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/effect-universe) on all three, installed from the package as your app
   would be.
 - **Logic shared with your other apps.** A component's Model and update can be written once
   and given a view per host. The [tasks example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/tasks) shares its logic with a

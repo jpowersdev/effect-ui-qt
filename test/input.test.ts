@@ -8,11 +8,11 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { join } from "node:path"
-import { Gallery } from "../examples/gallery/Gallery.ts"
-import { Notes, NotesFile } from "../examples/notes/Notes.ts"
-import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
+import { Gallery } from "./fixtures/gallery/Gallery.ts"
+import { Notes, NotesFile } from "./fixtures/notes/Notes.ts"
+import { Showcase } from "./fixtures/showcase/Showcase.ts"
 
 const label = (app: QtTest.MountedApp<any, any, any>, id: string) => (app.find(id) as QLabel).text()
 

@@ -2,7 +2,7 @@
 
 A number, two buttons and a text field.
 
-![The counter on KDE Plasma](../../docs/counter-plasma.png)
+![The counter on KDE Plasma](../../../docs/counter-plasma.png)
 
 ## What it shows
 
@@ -17,7 +17,7 @@ A number, two buttons and a text field.
 ## Run it
 
 From the repository root, in the flake's dev shell (see
-[CONTRIBUTING.md](../../CONTRIBUTING.md)):
+[CONTRIBUTING.md](../../../CONTRIBUTING.md)):
 
 ```sh
 pnpm example

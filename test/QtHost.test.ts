@@ -13,10 +13,10 @@ import {
 import { Array as Arr, Context, Deferred, Effect, Exit, Layer, Option, Schema, String as Str } from "effect"
 import { Component, UiSchema, type View } from "effect/ui"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Counter } from "../examples/counter/Counter.ts"
-import { Showcase } from "../examples/showcase/Showcase.ts"
 import { Qt, QtCommand, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
 import { QtPlay, QtTest } from "../src/testing/index.ts"
+import { Counter } from "./fixtures/counter/Counter.ts"
+import { Showcase } from "./fixtures/showcase/Showcase.ts"
 
 const labelText = (widget: QWidget) => (widget as QLabel).text()
 const only = <W extends QWidget>(app: QtTest.MountedApp<any, any, any>, type: new(...args: any) => W): W => {

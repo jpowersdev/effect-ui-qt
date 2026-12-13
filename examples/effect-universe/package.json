@@ -1,8 +1,8 @@
 {
-  "name": "effect-ui-qt-desktop-example",
+  "name": "effect-universe-desktop",
   "private": true,
   "type": "module",
-  "description": "A small app that uses @jpowersdev/effect-ui-qt the way an app outside this repository does",
+  "description": "Standalone native Qt desktop browser for Effect Universe built with @jpowersdev/effect-ui-qt",
   "scripts": {
     "start": "qode main.ts",
     "smoke": "qode smoke.ts",

@@ -18,10 +18,13 @@ if (!entry || !outdir) {
 const requireEsmAsNode: esbuild.Plugin = {
   name: "require-esm-as-node",
   setup(build) {
-    build.onResolve({ filter: /^@paralleldrive\/cuid2$/ }, (args) =>
-      args.kind === "require-call" && args.pluginData === undefined
-        ? { path: args.path, namespace: "plain-cjs", pluginData: args.resolveDir }
-        : undefined)
+    build.onResolve(
+      { filter: /^@paralleldrive\/cuid2$/ },
+      (args) =>
+        args.kind === "require-call" && args.pluginData === undefined
+          ? { path: args.path, namespace: "plain-cjs", pluginData: args.resolveDir }
+          : undefined
+    )
     build.onLoad({ filter: /.*/, namespace: "plain-cjs" }, (args) => ({
       contents: `module.exports = { ...require(${JSON.stringify(args.path)}) }`,
       resolveDir: args.pluginData,

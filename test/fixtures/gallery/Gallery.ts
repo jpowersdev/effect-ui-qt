@@ -2,7 +2,7 @@
 // boxes, dates, progress, a table, a tree, and pointer and drop events.
 import { Array as Arr, Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import { Qt } from "../../src/index.ts"
+import { Qt } from "../../../src/index.ts"
 
 export const SIZES = ["Small", "Medium", "Large"] as const
 
