@@ -5,12 +5,12 @@ sidebar:
   order: 10
 ---
 
-The [checklist example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/desktop) packages itself with
+The [Effect Universe example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/effect-universe) packages itself with
 the CMake project in its `packaging` folder. Copy that folder into an app to use it. From the app's folder, after
 `npm install --save-dev esbuild`:
 
 ```sh
-cmake -S packaging -B build/cmake -DAPP_NAME=Checklist -DAPP_ENTRY=main.ts
+cmake -S packaging -B build/cmake -DAPP_NAME="Effect Universe" -DAPP_ENTRY=main.ts
 cmake --build build/cmake --config Release
 cpack -C Release --config build/cmake/CPackConfig.cmake -B build
 ```

@@ -13,8 +13,8 @@ import {
 } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Gallery } from "../examples/gallery/Gallery.ts"
 import { QtPlay, QtTest, TestQtEvents } from "../src/testing/index.ts"
+import { Gallery } from "./fixtures/gallery/Gallery.ts"
 
 const layer = Layer.merge(TestHost.layer(), TestQtEvents.layer)
 const text = (app: QtTest.MountedApp<any, any, any>, id: string) => (app.find(id) as QLabel).text()

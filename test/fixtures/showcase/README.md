@@ -2,7 +2,7 @@
 
 The host's everyday features in one window.
 
-![The showcase on KDE Plasma](../../docs/showcase-plasma.png)
+![The showcase on KDE Plasma](../../../docs/showcase-plasma.png)
 
 ## What it shows
 
@@ -20,7 +20,7 @@ The host's everyday features in one window.
 ## Run it
 
 From the repository root, in the flake's dev shell (see
-[CONTRIBUTING.md](../../CONTRIBUTING.md)):
+[CONTRIBUTING.md](../../../CONTRIBUTING.md)):
 
 ```sh
 pnpm showcase

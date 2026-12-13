@@ -24,7 +24,7 @@ only a nod to Effect's.
 ## Highlights
 
 - **Linux, macOS and Windows from one codebase.** CI runs the
-  [checklist example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/desktop) on all three, installed from the package as your app
+  [Effect Universe example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/effect-universe) on all three, installed from the package as your app
   would be.
 - **Logic shared with your other apps.** A component's Model and update can be written once
   and given a view per host. The [tasks example](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/tasks) shares its logic with a
@@ -102,7 +102,7 @@ node. macOS and Windows need nothing else. Linux needs x86_64 and glibc 2.38 or 
 
 **It works, and it's early.** Effect UI itself is still unstable, so a change there can force a
 breaking change here. It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
-CI runs the checklist example on Linux, macOS (Apple silicon) and Windows (x64), and the full
+CI runs the Effect Universe example on Linux, macOS (Apple silicon) and Windows (x64), and the full
 test suite on Linux. An app gets stock NodeGui, which works with a few limits; this repository
 develops against [a patched one](https://github.com/jpowersdev/effect-ui-qt/blob/main/CONTRIBUTING.md#the-nodegui-patch).
 

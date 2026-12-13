@@ -1,6 +1,6 @@
 import { pipe, Schema, String as Str } from "effect"
 import { Head, UiSchema } from "effect/ui"
-import { Qt, QtCommand } from "../../src/index.ts"
+import { Qt, QtCommand } from "../../../src/index.ts"
 
 export const CounterModel = Schema.Struct({
   count: Schema.Finite,

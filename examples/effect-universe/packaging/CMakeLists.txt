@@ -1,5 +1,5 @@
-# Packages the app with Qt's deployment tooling and CPack: a macOS app in a disk
-# image, a Windows NSIS installer, or a Linux AppImage.
+# Packages Effect Universe with Qt's deployment tooling and CPack: a macOS app
+# in a disk image, a Windows NSIS installer, or a Linux AppImage.
 #
 #   cmake -S packaging -B build/cmake
 #   cmake --build build/cmake --config Release
@@ -12,8 +12,8 @@ if(NOT APPLE AND NOT WIN32 AND CMAKE_VERSION VERSION_LESS 4.2)
   message(FATAL_ERROR "CPack's AppImage generator needs CMake 4.2 or later")
 endif()
 
-set(APP_NAME "Checklist" CACHE STRING "The app's name")
-set(APP_ID "com.example.checklist" CACHE STRING "The app's reverse-DNS identifier")
+set(APP_NAME "EffectUniverse" CACHE STRING "The app's name")
+set(APP_ID "dev.jpowers.effect-universe" CACHE STRING "The app's reverse-DNS identifier")
 set(APP_VERSION "0.1.0" CACHE STRING "The app's version")
 set(APP_ENTRY "main.ts" CACHE STRING "The app's entry file, in APP_DIR")
 set(APP_DIR "${CMAKE_SOURCE_DIR}/.." CACHE PATH "The app's folder, with its node_modules")
@@ -117,14 +117,19 @@ Type=Application
 Name=@APP_NAME@
 Exec=@SLUG@
 Icon=@SLUG@
-Categories=Utility;
+Categories=Development;
 ")
   install(FILES "${CMAKE_BINARY_DIR}/${SLUG}.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
   install(FILES icon.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps" RENAME "${SLUG}.svg")
   set(DEPLOY_EXECUTABLE "${CMAKE_INSTALL_BINDIR}/${SLUG}")
 endif()
 
-install(FILES "${BUNDLE}/main.mjs" "${BUNDLE}/nodegui_core.node" DESTINATION "${APP_FILES}")
+install(FILES
+  "${BUNDLE}/main.mjs"
+  "${BUNDLE}/nodegui_core.node"
+  "${APP_DIR}/icon.png"
+  "${APP_DIR}/chevron-down.png"
+  DESTINATION "${APP_FILES}")
 
 # qode ships with symbols, a quarter of its size.
 if(APPLE)

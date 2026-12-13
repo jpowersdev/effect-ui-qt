@@ -47,5 +47,5 @@ export default defineConfig({
     }
   }],
   // As tsconfig.json: these have their own dependencies, or are Effect's own.
-  ignorePatterns: ["dist", "site", "examples/tasks/expo", "examples/desktop", "scripts/jsdocs"]
+  ignorePatterns: ["dist", "site", "examples/tasks/expo", "examples/effect-universe", "scripts/jsdocs"]
 })

@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Schema, String as Str } from "effect"
 import { Component, Head, UiSchema } from "effect/ui"
-import { Qt, QtCommand, QtSubscription } from "../../src/index.ts"
+import { Qt, QtCommand, QtSubscription } from "../../../src/index.ts"
 
 // -- a child with its own state, kept while its tab is hidden ----------------
 //

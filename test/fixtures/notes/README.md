@@ -2,7 +2,7 @@
 
 A small notes app.
 
-![The notes app on KDE Plasma](../../docs/notes-plasma.png)
+![The notes app on KDE Plasma](../../../docs/notes-plasma.png)
 
 ## What it shows
 
@@ -18,7 +18,7 @@ A small notes app.
 ## Run it
 
 From the repository root, in the flake's dev shell (see
-[CONTRIBUTING.md](../../CONTRIBUTING.md)):
+[CONTRIBUTING.md](../../../CONTRIBUTING.md)):
 
 ```sh
 pnpm notes

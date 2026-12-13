@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { QtHost, QtHot } from "../../src/index.ts"
+import { QtHost, QtHot } from "../../../src/index.ts"
 import { Showcase } from "./Showcase.ts"
 
 QtHost.run(Showcase, {}, {

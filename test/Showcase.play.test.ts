@@ -2,8 +2,8 @@
 import { describe, it } from "@effect/vitest"
 import { Array as Arr, Effect, Formatter, Layer } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Showcase, SIZES } from "../examples/showcase/Showcase.ts"
 import { QtPlay, TestQtEvents } from "../src/testing/index.ts"
+import { Showcase, SIZES } from "./fixtures/showcase/Showcase.ts"
 
 const layer = Layer.merge(TestHost.layer(), TestQtEvents.layer)
 
