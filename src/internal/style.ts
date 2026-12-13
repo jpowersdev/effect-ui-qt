@@ -8,9 +8,20 @@
  * polishes the widget, which a widget that starts hidden never is.
  */
 import * as Arr from "effect/Array"
+import * as Formatter from "effect/Formatter"
 import * as Rec from "effect/Record"
 import * as Str from "effect/String"
 import type * as Qt from "../Qt.ts"
+
+const unsafeStyleValue = /[;{}\r\n]/
+const validId = /^[A-Za-z0-9_-]+$/
+
+/** Validates a widget `id` (`objectName`) before it enters NodeGui's `#id` inline-style selector. */
+export const assertValidId = (id: string): void => {
+  if (id !== "" && !validId.test(id)) {
+    throw new Error(`Invalid widget id ${Formatter.formatJson(id)}: use letters, digits, "-" or "_"`)
+  }
+}
 
 /** A style's keys and values, set or not. */
 export const entries = (style: Qt.Style): Array<[string, Qt.Style[keyof Qt.Style]]> =>
@@ -115,6 +126,11 @@ export const compile = (
       yoga.push([yogaProperty(key), String(value)])
     } else {
       const v = typeof value === "number" && !unitless.has(key) ? `${value}px` : String(value)
+      if (unsafeStyleValue.test(v)) {
+        throw new Error(
+          `Invalid value for style.${key}: ${Formatter.formatJson(v)} (use style.qss for raw Qt stylesheet syntax)`
+        )
+      }
       css += `${kebab(key)}: ${v};\n`
     }
   }
@@ -208,8 +224,9 @@ const declaration = /(?:^|[;{\s])(-?[a-zA-Z][a-zA-Z-]*)\s*:/g
 export const prefixedProperties = (css: string): ReadonlySet<string> => {
   const found = new Set<string>()
   for (const [, name] of Str.matchAll(css, declaration)) {
-    const property = prefixed[name!] ??
-      (Str.startsWith(name!, "qproperty-y") ? Str.slice(name!, "qproperty-".length) : undefined)
+    const lower = Str.toLowerCase(name!)
+    const property = prefixed[lower] ??
+      (Str.startsWith(lower, "qproperty-y") ? Str.slice(name!, "qproperty-".length) : undefined)
     if (property !== undefined && property in prefixedDefaults) found.add(property)
   }
   return found

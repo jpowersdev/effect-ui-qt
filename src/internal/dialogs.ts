@@ -6,6 +6,7 @@
 import { type QDialog, QFileDialog, QMessageBox, QPushButton, type QWidget, WidgetEventTypes } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
+import { isAlive } from "./nodegui.ts"
 
 // QFileDialog::FileMode, QFileDialog::AcceptMode, QFileDialog::ShowDirsOnly.
 const fileModes: Readonly<Record<Qt.FileDialogMode, number>> = { save: 0, open: 1, directory: 2, openMany: 3 }
@@ -41,9 +42,10 @@ export const fileDialog = (
   options: Qt.FileDialogOptions,
   signal: AbortSignal,
   onDialog?: OnDialog
-): Promise<ReadonlyArray<string>> =>
+): Promise<ReadonlyArray<string>> => {
+  if (signal.aborted) return Promise.resolve([])
   // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
-  new Promise((resolve) => {
+  return new Promise((resolve) => {
     const dialog = new QFileDialog(parent, options.title ?? "", options.directory ?? "", options.filter ?? "")
     dialog.setFileMode(fileModes[options.mode])
     dialog.setAcceptMode(options.mode === "save" ? 1 : 0)
@@ -59,29 +61,36 @@ export const fileDialog = (
       signal.removeEventListener("abort", abort)
       resolve(paths)
       // oxlint-disable-next-line effecttsgo/global-timers -- deletes the dialog once Qt has finished delivering its signal, outside any fiber
-      setTimeout(() => dialog.delete(), 0)
+      setTimeout(() => {
+        if (isAlive(dialog)) dialog.delete()
+      }, 0)
     }
     const abort = () => {
       settle([])
-      dialog.reject()
+      if (isAlive(dialog)) dialog.reject()
     }
     dialog.addEventListener("filesSelected", (paths: ReadonlyArray<string>) => settle(paths))
     dialog.addEventListener(WidgetEventTypes.Hide, () => settle([]))
-    dialog.addEventListener("finished", (result: number) => settle(result === 1 ? dialog.selectedFiles() : []))
+    dialog.addEventListener(
+      "finished",
+      (result: number) => settle(result === 1 && isAlive(dialog) ? dialog.selectedFiles() : [])
+    )
     signal.addEventListener("abort", abort)
     open.add(dialog)
     dialog.open()
     onDialog?.(dialog)
   })
+}
 
 export const messageBox = (
   parent: QWidget,
   options: Qt.MessageBoxOptions,
   signal: AbortSignal,
   onDialog?: OnDialog
-): Promise<number | undefined> =>
+): Promise<number | undefined> => {
+  if (signal.aborted) return Promise.resolve(undefined)
   // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
-  new Promise((resolve) => {
+  return new Promise((resolve) => {
     const box = new QMessageBox(parent)
     box.setText(options.text)
     if (options.title !== undefined) box.setWindowTitle(options.title)
@@ -97,11 +106,13 @@ export const messageBox = (
       signal.removeEventListener("abort", abort)
       resolve(choice)
       // oxlint-disable-next-line effecttsgo/global-timers -- deletes the box once Qt has finished delivering its signal, outside any fiber
-      setTimeout(() => box.delete(), 0)
+      setTimeout(() => {
+        if (isAlive(box)) box.delete()
+      }, 0)
     }
     const abort = () => {
       settle(undefined)
-      box.done(0)
+      if (isAlive(box)) box.done(0)
     }
     const made = Arr.map(options.buttons, (label, i) => {
       const button = new QPushButton()
@@ -113,9 +124,11 @@ export const messageBox = (
       return button
     })
     buttons.set(box, made)
+    box.addEventListener(WidgetEventTypes.Hide, () => settle(undefined))
     box.addEventListener("finished", () => settle(undefined))
     signal.addEventListener("abort", abort)
     open.add(box)
     box.open()
     onDialog?.(box)
   })
+}
