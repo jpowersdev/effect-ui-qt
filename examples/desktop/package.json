@@ -7,7 +7,7 @@
     "start": "qode main.ts",
     "smoke": "qode smoke.ts",
     "check": "tsc --noEmit",
-    "package": "cmake -S packaging -B build/cmake && cmake --build build/cmake && cpack --config build/cmake/CPackConfig.cmake -B build"
+    "package": "cmake -S packaging -B build/cmake && cmake --build build/cmake --config Release && cpack -C Release --config build/cmake/CPackConfig.cmake -B build"
   },
   "dependencies": {
     "@jpowersdev/effect-ui-qt": "^0.2.2",

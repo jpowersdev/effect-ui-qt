@@ -1,14 +1,14 @@
 # Packages the app with Qt's deployment tooling and CPack: a macOS app in a disk
-# image, or a Linux AppImage.
+# image, a Windows NSIS installer, or a Linux AppImage.
 #
 #   cmake -S packaging -B build/cmake
-#   cmake --build build/cmake
-#   cpack --config build/cmake/CPackConfig.cmake -B build
+#   cmake --build build/cmake --config Release
+#   cpack -C Release --config build/cmake/CPackConfig.cmake -B build
 #
 # Run it from the app's folder after `npm install`: Qt and qode come from
 # NodeGui's install in node_modules.
 cmake_minimum_required(VERSION 3.25)
-if(NOT APPLE AND CMAKE_VERSION VERSION_LESS 4.2)
+if(NOT APPLE AND NOT WIN32 AND CMAKE_VERSION VERSION_LESS 4.2)
   message(FATAL_ERROR "CPack's AppImage generator needs CMake 4.2 or later")
 endif()
 
@@ -22,11 +22,19 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "13.5" CACHE STRING "The oldest macOS the app ru
 
 project("${APP_NAME}" VERSION "${APP_VERSION}" LANGUAGES C CXX)
 
+if(WIN32)
+  # Install executables and Qt DLLs together at the app root on Windows.
+  set(CMAKE_INSTALL_BINDIR ".")
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ".")
+  include(InstallRequiredSystemLibraries)
+endif()
+
 # Qt and qode, from NodeGui's install.
 find_program(NODE node REQUIRED)
 function(node_eval out code)
   execute_process(COMMAND "${NODE}" -p "${code}" WORKING_DIRECTORY "${APP_DIR}"
     OUTPUT_VARIABLE value OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+  file(TO_CMAKE_PATH "${value}" value)
   set("${out}" "${value}" PARENT_SCOPE)
 endfunction()
 node_eval(QT_HOME [[require("@nodegui/nodegui/config/qtConfig.js").qtHome]])
@@ -46,7 +54,7 @@ add_custom_target(bundle ALL
   VERBATIM)
 
 # The executable runs qode with the bundle; see launcher.c.
-qt_add_executable(app MACOSX_BUNDLE launcher.c)
+qt_add_executable(app WIN32 MACOSX_BUNDLE launcher.c)
 add_dependencies(app bundle)
 
 if(APPLE)
@@ -84,6 +92,17 @@ if(APPLE)
   install(TARGETS app BUNDLE DESTINATION .)
   install(PROGRAMS "${QODE}" DESTINATION "${CONTENTS}/MacOS")
   set(DEPLOY_EXECUTABLE "${APP_NAME}.app")
+elseif(WIN32)
+  # Keep main.mjs and nodegui_core.node beside the Qt DLLs: Node's dlopen uses
+  # LOAD_WITH_ALTERED_SEARCH_PATH, which searches the add-on's own directory.
+  set(APP_FILES ".")
+  set_target_properties(app PROPERTIES OUTPUT_NAME "${APP_NAME}")
+  target_compile_definitions(app PRIVATE QODE="qode.exe" SCRIPT="main.mjs")
+  target_link_libraries(app PRIVATE shell32)
+
+  install(TARGETS app RUNTIME DESTINATION ".")
+  install(PROGRAMS "${QODE}" DESTINATION ".")
+  set(DEPLOY_EXECUTABLE "${APP_NAME}.exe")
 else()
   find_program(PATCHELF patchelf REQUIRED)
   set(APP_FILES "${CMAKE_INSTALL_LIBDIR}/${SLUG}")
@@ -111,11 +130,13 @@ install(FILES "${BUNDLE}/main.mjs" "${BUNDLE}/nodegui_core.node" DESTINATION "${
 if(APPLE)
   set(QODE_INSTALLED "${CONTENTS}/MacOS/qode")
   set(STRIP_FLAGS -x)
-else()
+elseif(NOT WIN32)
   set(QODE_INSTALLED "${CMAKE_INSTALL_BINDIR}/qode")
   set(STRIP_FLAGS "")
 endif()
-install(CODE "execute_process(COMMAND strip ${STRIP_FLAGS} \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${QODE_INSTALLED}\" COMMAND_ERROR_IS_FATAL ANY)")
+if(NOT WIN32)
+  install(CODE "execute_process(COMMAND strip ${STRIP_FLAGS} \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${QODE_INSTALLED}\" COMMAND_ERROR_IS_FATAL ANY)")
+endif()
 
 # Qt's libraries and plugins, with Qt's deploy tool; see deploy.cmake.in.
 configure_file(deploy.cmake.in deploy-app.cmake @ONLY)
@@ -125,6 +146,12 @@ install(SCRIPT "${deploy}")
 
 if(APPLE)
   set(CPACK_GENERATOR DragNDrop)
+elseif(WIN32)
+  set(CPACK_GENERATOR NSIS)
+  set(CPACK_PACKAGE_INSTALL_DIRECTORY "${APP_NAME}")
+  set(CPACK_NSIS_DISPLAY_NAME "${APP_NAME}")
+  set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+  set(CPACK_PACKAGE_EXECUTABLES "${APP_NAME}" "${APP_NAME}")
 else()
   set(CPACK_GENERATOR AppImage)
   set(CPACK_PACKAGE_ICON "${SLUG}.svg")
