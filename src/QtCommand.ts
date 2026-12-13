@@ -328,12 +328,14 @@ export interface FileDialogOptions {
   readonly filter?: string | undefined
 }
 
-const FileDialogSchema = Schema.Struct({
+const optionalString = Schema.UndefinedOr(Schema.String).pipe(Schema.optionalKey)
+
+const FileDialogSchema: Schema.Schema<Qt.FileDialogOptions> = Schema.Struct({
   mode: Schema.Literals(["open", "openMany", "save", "directory"]),
-  title: Schema.optional(Schema.String),
-  directory: Schema.optional(Schema.String),
-  filter: Schema.optional(Schema.String),
-  defaultSuffix: Schema.optional(Schema.String)
+  title: optionalString,
+  directory: optionalString,
+  filter: optionalString,
+  defaultSuffix: optionalString
 })
 
 /**
@@ -352,11 +354,14 @@ export const FileDialog: Command.Factory<{ readonly options: Qt.FileDialogOption
     ({ options }) => Qt.Host.use((host) => Effect.promise((signal) => host.fileDialog(options, signal)))
   )
 
-const MessageBoxSchema = Schema.Struct({
+const MessageBoxSchema: Schema.Schema<Qt.MessageBoxOptions> = Schema.Struct({
   text: Schema.String,
-  title: Schema.optional(Schema.String),
-  detail: Schema.optional(Schema.String),
-  icon: Schema.optional(Schema.Literals(["none", "information", "warning", "critical", "question"])),
+  title: optionalString,
+  detail: optionalString,
+  icon: Schema.Literals(["none", "information", "warning", "critical", "question"]).pipe(
+    Schema.UndefinedOr,
+    Schema.optionalKey
+  ),
   buttons: Schema.Array(Schema.String)
 })
 
