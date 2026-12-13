@@ -36,7 +36,7 @@ const smoke = Effect.gen(function*() {
   expect("filtered repo rendered", app.texts().includes("rjdellecese/confect"))
   app.grab(join(dir, "2-search.png"))
 
-  yield* app.click("#pkg-row-0")
+  yield* app.trigger("Copy Install Command")
   yield* app.settle
   expect("install command copied", app.texts().includes("Copied: pnpm add @confect/core"))
   app.grab(join(dir, "3-copied.png"))
