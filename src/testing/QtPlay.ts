@@ -79,6 +79,7 @@ import { observe } from "../internal/heard.ts"
 import * as Text from "../internal/text.ts"
 import * as Qt from "../Qt.ts"
 import type * as QtHost from "../QtHost.ts"
+import type * as QtKeyboard from "../QtKeyboard.ts"
 import * as QtSubscription from "../QtSubscription.ts"
 import * as TestQtEvents from "./TestQtEvents.ts"
 
@@ -166,7 +167,7 @@ export interface QtPlay<Model, Msg, Events, Props = never> extends Play.Play<Mod
    * the window's `QtSubscription.onKeyPress`. A character typed into a field
    * stops at the field.
    */
-  pressKey(key: string, details?: KeyDetails): Effect.Effect<void, Play.StepError>
+  pressKey(key: QtKeyboard.KeyName, details?: KeyDetails): Effect.Effect<void, Play.StepError>
   /**
    * Activates a `QtSubscription.shortcuts` key sequence such as `"Ctrl+Q"`.
    * As in Qt, a sequence two shortcuts listen for activates neither.
@@ -317,7 +318,7 @@ const one = (check: (node: Locator.Node) => string | undefined): Play.Matcher =>
   nodes.length === 1 ? check(nodes[0]!) : `${nodes.length} elements match`
 
 const steps = (driver: Play.Driver, { events, focus }: Run) => {
-  const keyPayload = (key: string, details?: KeyDetails): Qt.KeyPayload => {
+  const keyPayload = (key: QtKeyboard.KeyName, details?: KeyDetails): Qt.KeyPayload => {
     const focused = focus.get()
     return TestQtEvents.keyPayload(key, {
       ...details,
@@ -420,7 +421,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
         if (element.tag !== "input") throw new Error(`QtPlay.pressEnter: ${describe(element)} isn't an <input>`)
         action.send(element, "enter", { value: Text.text(element.props.value) })
       }),
-    pressKey: (key: string, details?: KeyDetails) =>
+    pressKey: (key: QtKeyboard.KeyName, details?: KeyDetails) =>
       driver.step("pressKey", (action) => {
         const payload = keyPayload(key, details)
         let target: TestHost.TestElement | undefined
