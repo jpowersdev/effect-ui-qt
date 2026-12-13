@@ -1,5 +1,13 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.2.1
+
+### Patch Changes
+
+- [#42](https://github.com/jpowersdev/effect-ui-qt/pull/42) [`7773808`](https://github.com/jpowersdev/effect-ui-qt/commit/7773808a2661b357ad3958c86bb4ff894035ceda) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Export `QtKeyboard.KeyName` and use it in `QtKeyboard.Binding`, `QtKeyboard.keyCode`, `QtPlay.pressKey`, `QtTest.MountedApp.pressKey`, and `TestQtEvents` for autocomplete on named special keys and function keys while still accepting any key string.
+
+- [#42](https://github.com/jpowersdev/effect-ui-qt/pull/42) [`7cd3db9`](https://github.com/jpowersdev/effect-ui-qt/commit/7cd3db945ab126d2f40b8cf9d7f069b388626e64) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Load `@nodegui/nodegui` lazily when `QtHost` or `QtTest` runs so importing `@jpowersdev/effect-ui-qt` and `@jpowersdev/effect-ui-qt/testing` works out of the box under plain Node (such as `QtPlay` tests in standard Vitest without `qode`), and report a clear error if `QtHost` or `QtTest` is started under `node` instead of `qode`.
+
 ## 0.2.0
 
 ### Minor Changes
