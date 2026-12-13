@@ -1,5 +1,15 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.2.0
+
+### Minor Changes
+
+- [#40](https://github.com/jpowersdev/effect-ui-qt/pull/40) [`25c1b89`](https://github.com/jpowersdev/effect-ui-qt/commit/25c1b89f7ad5954f5c653d58f4bbd7e3e1871fb3) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Disambiguate public option and payload types: rename `QtCommand.FileDialogOptions` to `QtCommand.FilePickerOptions`, rename `QtSubscription.ClosePayload` to `QtSubscription.CloseRequestPayload`, and narrow `QtHot.reload`'s return type to `Promise<QtHot.ReloadOutcome>` (`Exclude<Outcome, "failed">`).
+
+- [#40](https://github.com/jpowersdev/effect-ui-qt/pull/40) [`b0146db`](https://github.com/jpowersdev/effect-ui-qt/commit/b0146dbe9ed6933f1730bdb5c9f2e4e597b3d0df) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Make `QtHost` window listener lifetime and options explicit: replace `QtHost.windowServices` with scoped `QtHost.makeWindowServices` (detaching native listeners when its Scope closes), rename `QtHost.Root` to `QtHost.MainWindow` and `QtHost.MountOptions` to `QtHost.RunOptions`, and move `applicationStyleSheet` and `onOpen` off `WindowOptions` onto `LayerOptions` and `RunOptions` (and `QtTest.TestOptions.applicationStyleSheet`).
+
+- [#40](https://github.com/jpowersdev/effect-ui-qt/pull/40) [`409307f`](https://github.com/jpowersdev/effect-ui-qt/commit/409307fb6ad944398b045bc5b83ce803cebb76cb) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Clean up the `Qt` vocabulary contracts: gate `VoidElement.title()` to `"group" | "tab" | "window" | "menu"` tags at compile time, remove the unsupported `activate` event from `tabs` (`EventsOf<"tabs">` and `QtPlay.activate`), remove the unused `Qt.SliderPayload` alias, and rename `trayIcon`'s `activated` event to `activate` for consistency with `list`, `table`, and `tree`.
+
 ## 0.1.12
 
 ### Patch Changes
