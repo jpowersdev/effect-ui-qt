@@ -21,8 +21,12 @@ int main(int argc, char **argv) {
   const char *dir = dirname(self);
 
   char qode[PATH_MAX], script[PATH_MAX];
-  snprintf(qode, sizeof qode, "%s/%s", dir, QODE);
-  snprintf(script, sizeof script, "%s/%s", dir, SCRIPT);
+  int nq = snprintf(qode, sizeof qode, "%s/%s", dir, QODE);
+  int ns = snprintf(script, sizeof script, "%s/%s", dir, SCRIPT);
+  if (nq < 0 || (size_t)nq >= sizeof qode || ns < 0 || (size_t)ns >= sizeof script) {
+    fprintf(stderr, "launcher: path exceeds PATH_MAX\n");
+    return 127;
+  }
 
   char **args = calloc((size_t)argc + 2, sizeof *args);
   if (!args) return 127;

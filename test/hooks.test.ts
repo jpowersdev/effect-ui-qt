@@ -1,11 +1,11 @@
 // The optional Renderer.Host hooks: hot, removeChildren, unmounting.
 import { assert, describe, it } from "@effect/vitest"
 import { QLabel, QWidget } from "@nodegui/nodegui"
-import { Array as Arr, Deferred, Effect, Formatter, type Scope } from "effect"
+import { Array as Arr, Deferred, Effect, Exit, Formatter, type Scope } from "effect"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- test fixtures on disk; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { QtHost, QtHot } from "../src/index.ts"
+import { QtHost, QtHot, QtKeyboard } from "../src/index.ts"
 import { QtTest } from "../src/testing/index.ts"
 
 // A component module the tests rewrite. `label` goes in its view; `model`
@@ -120,6 +120,47 @@ describe("hot", () => {
       // Past the debounce of anything else that changed.
       yield* Effect.sleep("150 millis")
       assert.deepStrictEqual(heard, [fileURLToPath(url)])
+    }))
+
+  it.live("ignores dot-directories and node_modules, and closes watchers on partial failure", () =>
+    Effect.gen(function*() {
+      const hiddenDir = new URL("./.nested/", dir)
+      const nmDir = new URL("./node_modules/", dir)
+      mkdirSync(hiddenDir, { recursive: true })
+      mkdirSync(nmDir, { recursive: true })
+      const seen: Array<string> = []
+      const exit = yield* QtHot.watch([dir, new URL("./does-not-exist-anywhere/", dir)], {
+        onReload: (file) => seen.push(file)
+      }).pipe(Effect.scoped, Effect.exit)
+      assert.isTrue(Exit.isFailure(exit))
+      const url = writeFixture(fixture("before"))
+      yield* Effect.sleep("80 millis")
+      assert.deepStrictEqual(seen, [], "first watcher closed when second path failed")
+      yield* mountHot(url)
+      const reloaded = yield* Deferred.make<void>()
+      yield* QtHot.watch([dir], {
+        onReload: (file) => {
+          seen.push(file)
+          if (file === fileURLToPath(url)) Deferred.doneUnsafe(reloaded, Effect.void)
+        }
+      })
+      yield* Effect.sleep("50 millis")
+      writeFileSync(new URL("Ignored.ts", hiddenDir), fixture("dot"))
+      writeFileSync(new URL("Ignored.ts", nmDir), fixture("nm"))
+      writeFileSync(url, fixture("after"))
+      yield* Deferred.await(reloaded)
+      yield* Effect.sleep("150 millis")
+      assert.deepStrictEqual(seen, [fileURLToPath(url)])
+    }))
+
+  it.effect("bounds QtKeyboard keyName and keyCode and round-trips hex fallbacks", () =>
+    Effect.sync(() => {
+      assert.strictEqual(QtKeyboard.keyName(0x200000), "0x200000")
+      assert.strictEqual(QtKeyboard.keyCode("0x200000"), 0x200000)
+      assert.strictEqual(QtKeyboard.keyCode("f1"), 0x01000030)
+      assert.strictEqual(QtKeyboard.keyCode("f35"), 0x01000030 + 34)
+      assert.throws(() => QtKeyboard.keyCode("f0"), /Unknown key name/)
+      assert.throws(() => QtKeyboard.keyCode("f36"), /Unknown key name/)
     }))
 })
 

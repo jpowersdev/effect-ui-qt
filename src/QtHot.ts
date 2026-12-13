@@ -34,7 +34,7 @@ import { existsSync, watch as watchFiles } from "node:fs"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the hot-reload watcher; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
 import { stat } from "node:fs/promises"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the hot-reload watcher; effect's FileSystem and Path need @effect/platform-node, which this package doesn't depend on
-import { basename, join } from "node:path"
+import { basename, join, relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const swapKey = Symbol.for("effect/ui/hot/swap")
@@ -95,6 +95,25 @@ const log = (file: string, outcome: Outcome, error?: unknown): void => {
 
 let generation = 0
 
+// oxlint-disable-next-line effecttsgo/async-function -- a public Promise API, called by hand or from a file watcher, outside any fiber
+const reloadChecked = async (file: string | URL, isActive?: () => boolean): Promise<Outcome> => {
+  const url = typeof file === "string" ? pathToFileURL(file).href : file.href
+  const swap = (globalThis as unknown as Record<symbol, Swap | undefined>)[swapKey]
+  if (swap === undefined) return "inactive"
+  // The first import is cached, so this is the module the app runs.
+  const first: Exports = await import(url)
+  const next: Exports = await import(`${url}?hot=${++generation}`)
+  if (isActive !== undefined && !isActive()) return "inactive"
+  // Offer only components: the hook declines any other export that changed,
+  // and a re-import makes a new copy of every export.
+  const names = Arr.filter(
+    Arr.union(Rec.keys(first), Rec.keys(next)),
+    (name) => Component.isComponent(first[name]) || Component.isComponent(next[name])
+  )
+  if (names.length === 0) return "restart"
+  return swap(first, next, names) ? "swapped" : "restart"
+}
+
 /**
  * Re-imports a changed module and offers its component exports to Effect UI's
  * swap hook, resolving with what happened.
@@ -123,22 +142,9 @@ let generation = 0
  * @since 0.1.0
  */
 // oxlint-disable-next-line effecttsgo/async-function -- a public Promise API, called by hand or from a file watcher, outside any fiber
-export const reload = async (file: string | URL): Promise<Outcome> => {
-  const url = typeof file === "string" ? pathToFileURL(file).href : file.href
-  const swap = (globalThis as unknown as Record<symbol, Swap | undefined>)[swapKey]
-  if (swap === undefined) return "inactive"
-  // The first import is cached, so this is the module the app runs.
-  const first: Exports = await import(url)
-  const next: Exports = await import(`${url}?hot=${++generation}`)
-  // Offer only components: the hook declines any other export that changed,
-  // and a re-import makes a new copy of every export.
-  const names = Arr.filter(
-    Arr.union(Rec.keys(first), Rec.keys(next)),
-    (name) => Component.isComponent(first[name]) || Component.isComponent(next[name])
-  )
-  if (names.length === 0) return "restart"
-  return swap(first, next, names) ? "swapped" : "restart"
-}
+export const reload = async (file: string | URL): Promise<Outcome> => reloadChecked(file)
+
+const ignoredSegment = (segment: string): boolean => segment === "node_modules" || Str.startsWith(segment, ".")
 
 /**
  * Watches files or directories, recursively, for the life of the Scope and
@@ -146,11 +152,12 @@ export const reload = async (file: string | URL): Promise<Outcome> => {
  *
  * **Details**
  *
- * Only files with one of `extensions` reload, and names that start with a
- * dot, as editors' temporary files do, are skipped. A file reloads 50ms after
- * its last change, so an editor's several writes count as one, and a file
- * deleted in that time is skipped. Each reload's {@link Outcome} goes to
- * `onReload`.
+ * Only files with one of `extensions` reload; names starting with a dot (as
+ * editors' temporary files and dot-directories do) and `node_modules` are
+ * skipped. Changes to the process's entry module report `"restart"` without
+ * re-executing it. A file reloads 50ms after its last change, so an editor's
+ * several writes count as one, and a file deleted in that time is skipped.
+ * Each reload's {@link Outcome} goes to `onReload`.
  *
  * @see {@link layer} to provide it beside `QtHost.run`.
  * @see {@link reload} to reload one module by hand.
@@ -163,49 +170,90 @@ export const watch = (
   paths: ReadonlyArray<string | URL>,
   options?: Options
 ): Effect.Effect<void, never, Scope.Scope> =>
-  Effect.acquireRelease(
-    Effect.gen(function*() {
-      const extensions = options?.extensions ?? defaultExtensions
-      const report = options?.onReload ?? log
-      const pending = new Map<string, ReturnType<typeof setTimeout>>()
-      const onChange = (file: string) => {
-        if (!Arr.some(extensions, (ext) => Str.endsWith(file, ext))) return
-        // Editors' and tools' temporary files (`.#Main.ts`, `.!123!Main.ts`).
-        if (Str.startsWith(basename(file), ".")) return
-        // Editors write a file in several steps: settle first.
-        clearTimeout(pending.get(file))
-        pending.set(
-          file,
-          // oxlint-disable-next-line effecttsgo/global-timers -- a debounce in a file watcher's callback, outside any fiber
-          setTimeout(() => {
-            pending.delete(file)
-            // Renamed or deleted since, as a temporary file is.
-            if (!existsSync(file)) return
-            reload(file).then(
-              (outcome) => report(file, outcome),
-              (error) => report(file, "failed", error)
-            )
-          }, 50)
-        )
-      }
-      const watchers = yield* Effect.forEach(paths, (path) => {
-        const target = typeof path === "string" ? path : fileURLToPath(path)
-        return Effect.map(Effect.promise(() => stat(target)), (stats) => {
-          const directory = stats.isDirectory()
-          return watchFiles(target, { recursive: directory }, (_event, name) => {
-            if (directory && name === null) return
-            onChange(directory ? join(target, name!) : target)
-          })
-        })
-      }, { concurrency: "unbounded" })
-      return { watchers, pending }
-    }),
-    ({ pending, watchers }) =>
+  Effect.gen(function*() {
+    const extensions = options?.extensions ?? defaultExtensions
+    const report = options?.onReload ?? log
+    const entry = process.argv[1] !== undefined && process.argv[1] !== "" ? resolve(process.argv[1]) : undefined
+    const pending = new Map<string, ReturnType<typeof setTimeout>>()
+    const inFlight = new Map<string, Promise<void>>()
+    let closed = false
+
+    yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        for (const watcher of watchers) watcher.close()
+        closed = true
         for (const timer of pending.values()) clearTimeout(timer)
+        pending.clear()
       })
-  )
+    )
+
+    const scheduleReload = (file: string): void => {
+      const previous = inFlight.get(file) ?? Promise.resolve()
+      const current = previous.then(() => {
+        if (closed || !existsSync(file)) return
+        if (entry !== undefined && resolve(file) === entry) {
+          report(file, "restart")
+          return
+        }
+        return reloadChecked(file, () => !closed).then(
+          (outcome) => {
+            if (!closed) report(file, outcome)
+          },
+          (error) => {
+            if (!closed) report(file, "failed", error)
+          }
+        )
+      })
+      inFlight.set(file, current)
+      void current.finally(() => {
+        if (inFlight.get(file) === current) inFlight.delete(file)
+      })
+    }
+
+    const onChange = (file: string, rel: string) => {
+      if (closed) return
+      if (!Arr.some(extensions, (ext) => Str.endsWith(file, ext))) return
+      // Editors' temporary files (`.#Main.ts`, `.!123!Main.ts`), dot-dirs and `node_modules`.
+      if (Arr.some(Str.split(rel, /[\\/]/), ignoredSegment)) return
+      // Editors write a file in several steps: settle first.
+      clearTimeout(pending.get(file))
+      pending.set(
+        file,
+        // oxlint-disable-next-line effecttsgo/global-timers -- a debounce in a file watcher's callback, outside any fiber
+        setTimeout(() => {
+          pending.delete(file)
+          if (closed || !existsSync(file)) return
+          scheduleReload(file)
+        }, 50)
+      )
+    }
+
+    // Acquire each watcher in its own finalizer so a failing later path closes
+    // every watcher opened before it.
+    for (const path of paths) {
+      const target = typeof path === "string" ? path : fileURLToPath(path)
+      const stats = yield* Effect.promise(() =>
+        stat(target).catch((cause) => {
+          throw new Error(`QtHot.watch: cannot watch ${target}`, { cause })
+        })
+      )
+      const directory = stats.isDirectory()
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const watcher = watchFiles(target, { recursive: directory }, (_event, name) => {
+            if (directory && name === null) return
+            const file = directory ? join(target, name!) : target
+            const rel = directory ? relative(target, file) : basename(file)
+            onChange(file, rel)
+          })
+          watcher.on("error", (error) => {
+            if (!closed) report(target, "failed", error)
+          })
+          return watcher
+        }),
+        (watcher) => Effect.sync(() => watcher.close())
+      )
+    }
+  })
 
 /**
  * Layer that runs {@link watch} for its lifetime.

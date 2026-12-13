@@ -7,6 +7,7 @@
  */
 import * as Arr from "effect/Array"
 import * as Formatter from "effect/Formatter"
+import * as Num from "effect/Number"
 import * as Option from "effect/Option"
 import * as Rec from "effect/Record"
 import * as Str from "effect/String"
@@ -84,7 +85,7 @@ export const keyName = (code: number): string => {
   const name = named[code]
   if (name !== undefined) return name
   if (code >= F1 && code < F1 + 35) return `f${code - F1 + 1}`
-  if (code > 0x20 && code < 0x01000000) return Str.toLowerCase(String.fromCodePoint(code))
+  if (code > 0x20 && code <= 0x10ffff) return Str.toLowerCase(String.fromCodePoint(code))
   return `0x${code.toString(16)}`
 }
 
@@ -97,8 +98,8 @@ const codes: Readonly<Record<string, number>> = Rec.fromEntries(
  *
  * **Gotchas**
  *
- * Throws on a name that is neither a single character, `f` and a number, nor
- * one of the names {@link keyName} returns.
+ * Throws on a name that is neither a single character, `f1`–`f35`, a `0x`
+ * hexadecimal code, nor one of the names {@link keyName} returns.
  *
  * **Example** (Looking up a key code)
  *
@@ -118,7 +119,12 @@ export const keyCode = (name: string): number => {
   const code = codes[name]
   if (code !== undefined) return code
   const f = /^f(\d+)$/.exec(name)
-  if (f !== null) return F1 + Number(f[1]) - 1
+  if (f !== null) {
+    const n = Number(f[1])
+    if (Num.between(n, { minimum: 1, maximum: 35 })) return F1 + n - 1
+  }
+  const hex = /^0x([0-9a-f]+)$/i.exec(name)
+  if (hex !== null) return Number.parseInt(hex[1]!, 16)
   // One character, however many UTF-16 units it takes.
   if (/^.$/su.test(name)) return Option.getOrThrow(Str.codePointAt(Str.toUpperCase(name), 0))
   throw new Error(`Unknown key name: ${Formatter.formatJson(name)}`)
