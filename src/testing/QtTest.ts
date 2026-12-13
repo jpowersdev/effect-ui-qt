@@ -19,29 +19,20 @@
  * @stability experimental
  * @since 0.1.0
  */
-import {
+import type {
   QAction,
-  QApplication,
-  QCheckBox,
-  QComboBox,
-  QDateEdit,
-  type QDialog,
+  QDialog,
   QDoubleSpinBox,
-  QGroupBox,
-  QLabel,
   QLineEdit,
   QListWidget,
   QMainWindow,
-  type QObject,
+  QObject,
   QPlainTextEdit,
-  QPoint,
   QPushButton,
-  QRadioButton,
   QSlider,
   QSpinBox,
   QTableWidget,
   QTabWidget,
-  QTreeWidget,
   QWidget
 } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
@@ -58,7 +49,7 @@ import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import * as Dialogs from "../internal/dialogs.ts"
 import { parseIsoDate } from "../internal/kinds.ts"
-import { hasActionTrigger, hasSimulate, isAlive } from "../internal/nodegui.ts"
+import { hasActionTrigger, hasSimulate, isAlive, loadNodeGui, nodegui } from "../internal/nodegui.ts"
 import type * as Qt from "../Qt.ts"
 import * as QtHost from "../QtHost.ts"
 import * as QtKeyboard from "../QtKeyboard.ts"
@@ -135,7 +126,7 @@ export interface MountedApp<out Model, in Msg, in Props = never> {
   /** Focuses a widget and presses a key (`"escape"`, `"a"`, `"f5"`) on it. */
   readonly pressKey: (
     target: Target,
-    key: string,
+    key: QtKeyboard.KeyName,
     modifiers?: { readonly ctrl?: boolean; readonly shift?: boolean; readonly alt?: boolean; readonly meta?: boolean }
   ) => Effect.Effect<void>
   /** Presses a key sequence such as `"Ctrl+S"` in the window, through Qt's shortcuts. */
@@ -182,9 +173,10 @@ export interface TestOptions extends QtHost.WindowOptions {
   readonly applicationStyleSheet?: string | undefined
 }
 
-const textOf = (widget: QWidget): string | undefined =>
-  widget instanceof QLabel || widget instanceof QPushButton || widget instanceof QCheckBox ||
-    widget instanceof QRadioButton || widget instanceof QLineEdit
+const textOf = (widget: QWidget): string | undefined => {
+  const { QCheckBox, QComboBox, QGroupBox, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QRadioButton } = nodegui()
+  return widget instanceof QLabel || widget instanceof QPushButton || widget instanceof QCheckBox ||
+      widget instanceof QRadioButton || widget instanceof QLineEdit
     ? widget.text()
     : widget instanceof QPlainTextEdit
     ? widget.toPlainText()
@@ -193,6 +185,7 @@ const textOf = (widget: QWidget): string | undefined =>
     : widget instanceof QGroupBox
     ? widget.title()
     : undefined
+}
 
 /** Raises a NodeGui signal's JS listeners, as Qt emitting it would. */
 const emit = (node: object, signal: string, ...args: ReadonlyArray<unknown>): void => {
@@ -205,7 +198,7 @@ const emit = (node: object, signal: string, ...args: ReadonlyArray<unknown>): vo
 type Simulating = QWidget & { simulate(kind: string, options?: object): boolean }
 
 /** `widget`, if NodeGui can synthesize input on it (this repo's patch adds that). */
-const simulator = (widget: QWidget): Simulating | undefined => hasSimulate ? widget as Simulating : undefined
+const simulator = (widget: QWidget): Simulating | undefined => hasSimulate() ? widget as Simulating : undefined
 
 const simulated = (step: string, widget: QWidget): Simulating => {
   const simulating = simulator(widget)
@@ -220,7 +213,7 @@ const simulated = (step: string, widget: QWidget): Simulating => {
 // Pumping by hand also covers a process where NodeGui loaded too late to take
 // over the run loop, as a test runner's worker does.
 const turn = Effect.andThen(
-  Effect.sync(() => QApplication.instance().processEvents()),
+  Effect.sync(() => nodegui().QApplication.instance().processEvents()),
   // A real wait, whatever Clock the test provides: a TestClock would never end an Effect.sleep.
   // oxlint-disable-next-line effecttsgo/global-timers, effecttsgo/new-promise -- see above
   Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 15)))
@@ -290,6 +283,27 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
   options?: TestOptions
 ): Effect.Effect<MountedApp<Model, Msg, Props>, never, Exclude<R | RP, Qt.Host> | Scope.Scope> =>
   Effect.gen(function*() {
+    const {
+      QAction,
+      QApplication,
+      QCheckBox,
+      QComboBox,
+      QDateEdit,
+      QDoubleSpinBox,
+      QLineEdit,
+      QListWidget,
+      QMainWindow,
+      QPlainTextEdit,
+      QPoint,
+      QPushButton,
+      QRadioButton,
+      QSlider,
+      QSpinBox,
+      QTableWidget,
+      QTabWidget,
+      QTreeWidget,
+      QWidget
+    } = yield* loadNodeGui
     const titles: Array<string> = []
     // The host's nodes, live, in creation order.
     const live = new Set<object>()
@@ -498,7 +512,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
           if (action === undefined) {
             throw new Error(`QtTest.trigger: no action ${Formatter.formatJson(text)}`)
           }
-          if (hasActionTrigger) {
+          if (hasActionTrigger()) {
             return action.trigger()
           }
           const checked = action.isCheckable() ? !action.isChecked() : false

@@ -8,11 +8,13 @@ sidebar:
 |                  | `QtPlay`                         | `QtTest`                                   |
 | ---------------- | -------------------------------- | ------------------------------------------ |
 | Runs on          | Effect UI's `TestHost`, no Qt    | Real Qt widgets, offscreen                 |
+| Runner           | Plain `vitest` (standard Node)   | `qode` + `QT_QPA_PLATFORM=offscreen`       |
 | Finds elements   | `Locator`s                       | Labels, `#id`s or widgets                  |
 | Dialogs          | Answered by `TestQtEvents`       | Real dialogs, answered or cancelled        |
 | Use for          | Most tests                       | Checking what Qt actually does             |
 
-Both run in vitest with `@effect/vitest`. All are in `@jpowersdev/effect-ui-qt/testing`.
+Both run in vitest with `@effect/vitest`. All are in `@jpowersdev/effect-ui-qt/testing`. `@nodegui/nodegui` is loaded
+lazily only when `QtHost` or `QtTest` runs, so `QtPlay` tests work out of the box with plain `npx vitest`.
 
 ## QtPlay
 
@@ -105,9 +107,11 @@ it.effect("shows the fetched greeting", () =>
 Provide an app's Layers around the whole test, not to `mount`: a Layer given to `mount` closes when `mount`
 returns.
 
-## Running under qode
+## Running QtTest under qode
 
-Tests that load NodeGui run under qode, one at a time, since Qt allows one application per process.
+`QtPlay` tests run directly under plain Node with `npx vitest` and need no extra Vitest config. Only `QtTest` tests
+(which load NodeGui and mount real widgets) need qode, one worker at a time, since Qt allows one application per
+process.
 
 ```ts
 // vitest.config.ts

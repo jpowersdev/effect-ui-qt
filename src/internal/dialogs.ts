@@ -3,10 +3,10 @@
  * keeps running, and closed if the Command that asked is interrupted. On
  * Plasma, Qt shows KDE's own file dialog.
  */
-import { type QDialog, QFileDialog, QMessageBox, QPushButton, type QWidget, WidgetEventTypes } from "@nodegui/nodegui"
+import type { QDialog, QPushButton, QWidget } from "@nodegui/nodegui"
 import * as Arr from "effect/Array"
 import type * as Qt from "../Qt.ts"
-import { isAlive } from "./nodegui.ts"
+import { isAlive, nodegui } from "./nodegui.ts"
 
 // QFileDialog::FileMode, QFileDialog::AcceptMode, QFileDialog::ShowDirsOnly.
 const fileModes: Readonly<Record<Qt.FileDialogMode, number>> = { save: 0, open: 1, directory: 2, openMany: 3 }
@@ -44,6 +44,7 @@ export const fileDialog = (
   onDialog?: OnDialog
 ): Promise<ReadonlyArray<string>> => {
   if (signal.aborted) return Promise.resolve([])
+  const { QFileDialog, WidgetEventTypes } = nodegui()
   // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
   return new Promise((resolve) => {
     const dialog = new QFileDialog(parent, options.title ?? "", options.directory ?? "", options.filter ?? "")
@@ -89,6 +90,7 @@ export const messageBox = (
   onDialog?: OnDialog
 ): Promise<number | undefined> => {
   if (signal.aborted) return Promise.resolve(undefined)
+  const { QMessageBox, QPushButton, WidgetEventTypes } = nodegui()
   // oxlint-disable-next-line effecttsgo/new-promise -- Qt.Host's dialogs return a Promise; this settles it from Qt's signals
   return new Promise((resolve) => {
     const box = new QMessageBox(parent)
