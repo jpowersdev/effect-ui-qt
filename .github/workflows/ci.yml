@@ -48,6 +48,16 @@ jobs:
       - name: Build
         run: nix develop --command pnpm build
 
+      # Plain Node vitest (no qode, no --require @nodegui/nodegui): verifies
+      # barrel imports and QtPlay work out of the box without Qt.
+      - name: Test (Node)
+        run: nix develop --command pnpm test:node
+
+      # README.md and getting-started.mdx Quick Start snippet parity, typecheck
+      # and offscreen execution under qode.
+      - name: Check README snippet
+        run: nix develop --command pnpm check:readme
+
       # vitest under qode, with Qt offscreen (vitest.config.ts sets it). It also
       # runs the examples in src/'s JSDoc.
       - name: Test
