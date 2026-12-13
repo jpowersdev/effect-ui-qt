@@ -1,6 +1,6 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
 import { assert, describe, it } from "@effect/vitest"
-import { QCheckBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
+import { QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
 import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 import { UiSchema, type View } from "effect/ui"
 import { Counter } from "../examples/counter/Counter.ts"
@@ -276,14 +276,23 @@ describe("QtHost on real widgets", () => {
       const app = yield* QtTest.mount(NamedBox, {})
       const seen = () => {
         const inside = app.find("#inside")
+        const parent = inside.parentWidget()
         const box = inside.geometry()
-        return `${Str.replace(inside.parentWidget().objectName(), generated, "<counter>")} ${box.left()},${box.top()}`
+        return {
+          label: `${Str.replace(parent.objectName(), generated, "<counter>")} ${box.left()},${box.top()}`,
+          selector: `#${parent.objectName()}`,
+          sheet: parent.styleSheet()
+        }
       }
-      const names = [seen()]
+      const initial = seen()
+      assert.include(initial.sheet, initial.selector)
+      const names = [initial.label]
       for (const id of ["box", undefined]) {
         app.root.send(NamedMsg.Named({ id }))
         yield* app.settle
-        names.push(seen())
+        const next = seen()
+        assert.include(next.sheet, next.selector, "inline style re-targets the new objectName")
+        names.push(next.label)
       }
       assert.deepStrictEqual(names, ["<counter> 10,10", "box 10,10", "<counter> 10,10"])
     }))
@@ -500,5 +509,62 @@ describe("removing a widget from its own event", () => {
       yield* app.settle
       assert.deepStrictEqual(app.texts(), ["sent"])
       assert.isTrue(app.window.isVisible())
+    }))
+})
+
+describe("hardening and lifecycle guarantees", () => {
+  it.effect("re-applies object-valued props after they were removed", () =>
+    Effect.gen(function*() {
+      const StepMsg = UiSchema.TaggedEnum({ Set: { on: Schema.Boolean } })
+      const items = ["Alpha", "Beta"] as const
+      const App = Qt.component({ name: "Reapply", model: Schema.Boolean, message: StepMsg }).make({
+        init: () => true,
+        update: { Set: (_, { on }) => on },
+        view: (h, on) =>
+          h.view.children(
+            on ? h.select.attr("id", "sel").options(items) : h.select.attr("id", "sel"),
+            on
+              ? h.view.attr("id", "box").style({ width: 120, height: 40 })
+              : h.view.attr("id", "box")
+          )
+      })
+      const app = yield* QtTest.mount(App, {})
+      const sel = app.find("#sel") as QComboBox
+      assert.strictEqual(sel.count(), 2)
+      assert.strictEqual(app.find("#box").width(), 120)
+      app.root.send(StepMsg.Set({ on: false }))
+      yield* app.settle
+      assert.strictEqual(sel.count(), 0)
+      app.root.send(StepMsg.Set({ on: true }))
+      yield* app.settle
+      assert.strictEqual(sel.count(), 2, "combo box options re-applied after omission")
+      assert.strictEqual(app.find("#box").width(), 120, "style re-applied after omission")
+    }))
+
+  it.effect("restores default values when setter-backed props are omitted", () =>
+    Effect.gen(function*() {
+      const Toggle = UiSchema.TaggedEnum({ Set: { locked: Schema.Boolean } })
+      const App = Qt.component({ name: "ResetProps", model: Schema.Boolean, message: Toggle }).make({
+        init: () => true,
+        update: { Set: (_, { locked }) => locked },
+        view: (h, locked) =>
+          h.view.children(
+            locked
+              ? h.input.attr("id", "field").enabled(false).readOnly(true).placeholder("Locked").tooltip("Tip")
+              : h.input.attr("id", "field")
+          )
+      })
+      const app = yield* QtTest.mount(App, {})
+      const field = app.find("#field") as QLineEdit
+      assert.isFalse(field.isEnabled())
+      assert.isTrue(field.property("readOnly").toBool())
+      assert.strictEqual(field.placeholderText(), "Locked")
+      assert.strictEqual(field.toolTip(), "Tip")
+      app.root.send(Toggle.Set({ locked: false }))
+      yield* app.settle
+      assert.isTrue(field.isEnabled())
+      assert.isFalse(field.property("readOnly").toBool())
+      assert.strictEqual(field.placeholderText(), "")
+      assert.strictEqual(field.toolTip(), "")
     }))
 })

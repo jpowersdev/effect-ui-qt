@@ -101,6 +101,18 @@ const setterOf = (name: string): string => `set${Str.capitalize(name)}`
 /** The props that carry a kind's controlled value. */
 const valueProps: ReadonlySet<string> = new Set(["value", "checked", "selectedIndex", "selectedRow", "selectedId"])
 
+/** Defaults restored when a setter-backed prop is removed (`undefined`). */
+const setterDefaults: Readonly<Record<string, unknown>> = {
+  enabled: true,
+  toolTip: "",
+  placeholderText: "",
+  readOnly: false,
+  singleStep: 1,
+  prefix: "",
+  suffix: "",
+  wordWrap: false
+}
+
 // Keys that lay out a scrollView's children apply to its content widget.
 const contentKeys: ReadonlySet<string> = new Set([
   "flexDirection",
@@ -493,8 +505,11 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     node.setSizePolicy(across, tall ? QSizePolicyPolicy.Preferred : QSizePolicyPolicy.Fixed)
   }
 
-  const setInlineStyle = (node: QWidget, css: string): void => {
+  const setInlineStyle = (node: QWidget, css: string, force = false): void => {
     if (node.objectName() === "") node.setObjectName(nextName())
+    // NodeGui wraps `setInlineStyle` in `memoize-one`: changing `objectName`
+    // while keeping the same `css` would otherwise skip rewriting `#name`.
+    if (force) node.setInlineStyle("", false)
     node.setInlineStyle(css)
   }
 
@@ -531,7 +546,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     }
   }
 
-  const applyStyle = (node: QWidget): void => {
+  const applyStyle = (node: QWidget, force = false): void => {
     const state = styledOf(node)
     const leaf = holdsOf(node) !== "flex"
     let own = node instanceof QGroupBox ? insetGroup(node, state.style) : state.style
@@ -552,7 +567,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       applyYoga(inner, compiled.yoga)
       if (compiled.css !== "" || innerState.styled) {
         innerState.styled = compiled.css !== ""
-        setInlineStyle(inner, compiled.css)
+        setInlineStyle(inner, compiled.css, force)
       }
       layoutOf(node)?.invalidate()
       if (node instanceof QMainWindow) return
@@ -565,7 +580,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     node.setProperty("yDisplay", state.visible ? "flex" : "none")
     if (compiled.css !== "" || state.styled) {
       state.styled = compiled.css !== ""
-      setInlineStyle(node, compiled.css)
+      setInlineStyle(node, compiled.css, force)
     }
     if (leaf) node.setContentsMargins(...compiled.margins)
     fitHeight(node)
@@ -866,7 +881,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         // A styled widget keeps a name for its style to select on.
         node.setObjectName(value ?? (styled.has(node) ? nextName() : ""))
         // NodeGui's inline styles select on the objectName, so rebuild them.
-        if (styled.has(node)) applyStyle(node)
+        if (styled.has(node)) applyStyle(node, true)
         return
       }
       node.setProperty(name, value ?? "")
@@ -882,6 +897,8 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         if (last === undefined) lastProp.set(node, last = new Map())
         if (Equal.equals(last.get(name), value)) return
         last.set(name, value)
+      } else {
+        lastProp.get(node)?.delete(name)
       }
       if (name === "visible" && node instanceof QWidget) {
         if (value === false) {
@@ -940,6 +957,7 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         throw new Error(`Qt ${node.constructor.name} has no ${setterOf(name)} for prop "${name}"`)
       }
       if (value !== undefined) setter.call(node, value)
+      else if (name in setterDefaults) setter.call(node, setterDefaults[name])
     },
 
     insertBefore(parent, node, ref) {
