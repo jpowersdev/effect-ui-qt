@@ -16,6 +16,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Qt from "../Qt.ts"
+import type * as QtKeyboard from "../QtKeyboard.ts"
 import * as QtSubscription from "../QtSubscription.ts"
 
 /**
@@ -31,7 +32,7 @@ export interface TestQtEvents {
    * Fires a `keypress`, as a key the focused widget passed on to the window
    * does. Returns whether a listener prevented it.
    */
-  readonly pressKey: (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">>) => boolean
+  readonly pressKey: (key: QtKeyboard.KeyName, details?: Partial<Omit<Qt.KeyPayload, "key">>) => boolean
   /** Fires a `resize` with the window's new size. */
   readonly resize: (width: number, height: number) => void
   /** Fires an `activation`, as the window gaining (`true`) or losing focus does. */
@@ -89,7 +90,7 @@ export const TestQtEvents: Context.Service<TestQtEvents, TestQtEvents> = Context
  * @category constructors
  * @since 0.1.0
  */
-export const keyPayload = (key: string, details?: Partial<Omit<Qt.KeyPayload, "key">>): Qt.KeyPayload => ({
+export const keyPayload = (key: QtKeyboard.KeyName, details?: Partial<Omit<Qt.KeyPayload, "key">>): Qt.KeyPayload => ({
   key,
   text: details?.text ?? (key.length === 1 ? key : ""),
   ctrl: details?.ctrl ?? false,
@@ -393,7 +394,7 @@ export const layer: Layer.Layer<TestQtEvents | TestQtHost | Qt.Host> = Layer.eff
  * @since 0.1.0
  */
 export const pressKey = (
-  key: string,
+  key: QtKeyboard.KeyName,
   details?: Partial<Omit<Qt.KeyPayload, "key">>
 ): Effect.Effect<boolean, never, TestQtEvents> => TestQtEvents.useSync((events) => events.pressKey(key, details))
 

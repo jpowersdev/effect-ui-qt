@@ -13,7 +13,7 @@ import * as Rec from "effect/Record"
 import * as Str from "effect/String"
 import type * as Qt from "./Qt.ts"
 
-const named: Readonly<Record<number, string>> = {
+const named = {
   0x01000000: "escape",
   0x01000001: "tab",
   0x01000002: "backtab",
@@ -38,7 +38,58 @@ const named: Readonly<Record<number, string>> = {
   0x01000023: "alt",
   0x01000055: "menu",
   0x20: "space"
-}
+} as const
+
+const namedByCode: Readonly<Record<number, string>> = named
+
+/**
+ * A lowercase key name accepted by {@link Binding}, {@link keyCode} and test
+ * helpers: the named special keys (`"escape"`, `"return"`, `"up"`, …),
+ * function keys `"f1"`–`"f35"`, or any single lowercase printable character.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.2.1
+ */
+export type KeyName =
+  | (typeof named)[keyof typeof named]
+  | `f${
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34
+    | 35}`
+  | (string & Record<never, never>)
 
 const F1 = 0x01000030
 
@@ -82,7 +133,7 @@ export const Modifier = {
  * @since 0.1.0
  */
 export const keyName = (code: number): string => {
-  const name = named[code]
+  const name = namedByCode[code]
   if (name !== undefined) return name
   if (code >= F1 && code < F1 + 35) return `f${code - F1 + 1}`
   if (code > 0x20 && code <= 0x10ffff) return Str.toLowerCase(String.fromCodePoint(code))
@@ -90,7 +141,7 @@ export const keyName = (code: number): string => {
 }
 
 const codes: Readonly<Record<string, number>> = Rec.fromEntries(
-  Arr.map(Rec.toEntries(named), ([code, name]) => [name, Number(code)] as const)
+  Arr.map(Rec.toEntries(namedByCode), ([code, name]) => [name, Number(code)] as const)
 )
 
 /**
@@ -115,7 +166,7 @@ const codes: Readonly<Record<string, number>> = Rec.fromEntries(
  * @category getters
  * @since 0.1.0
  */
-export const keyCode = (name: string): number => {
+export const keyCode = (name: KeyName): number => {
   const code = codes[name]
   if (code !== undefined) return code
   const f = /^f(\d+)$/.exec(name)
@@ -194,7 +245,7 @@ export const payload = (
  * @since 0.1.0
  */
 export interface Binding<Msg> {
-  readonly key: string
+  readonly key: KeyName
   readonly message: Msg
   readonly ctrl?: boolean | undefined
   readonly shift?: boolean | undefined
