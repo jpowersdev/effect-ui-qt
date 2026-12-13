@@ -14,7 +14,6 @@ import * as Context from "effect/Context"
 import * as Component from "effect/ui/Component"
 import * as Renderer from "effect/ui/Renderer"
 import * as View from "effect/ui/View"
-import { entries as styleEntries } from "./internal/style.ts"
 
 // ---------------------------------------------------------------------------
 // Host service
@@ -249,22 +248,6 @@ export interface SelectPayload {
 }
 
 /**
- * Plain-data payload for a numeric value.
- *
- * **Gotchas**
- *
- * The `slider` and `spinBox` `change` events are typed with
- * {@link NumberPayload}, which has the same shape.
- *
- * @stability experimental
- * @category events
- * @since 0.1.0
- */
-export interface SliderPayload {
-  readonly value: number
-}
-
-/**
  * The mouse button a pointer event carries; `"none"` when no button is
  * involved, such as for a move.
  *
@@ -335,8 +318,8 @@ export interface DragPayload {
 }
 
 /**
- * Plain-data payload for the `change` and `activate` events of a `list` or
- * `tabs`.
+ * Plain-data payload for a `list`'s `change` and `activate` events, and a
+ * `tabs`' `change` event.
  *
  * @stability experimental
  * @category events
@@ -394,7 +377,7 @@ export interface TriggeredPayload {
 }
 
 /**
- * Plain-data payload for a `trayIcon`'s `activated` event: why the icon was
+ * Plain-data payload for a `trayIcon`'s `activate` event: why the icon was
  * activated.
  *
  * @stability experimental
@@ -494,11 +477,12 @@ export type EventsOf<K extends string> = K extends "button" ? Events & { readonl
   : K extends "select" ? Events & { readonly change: SelectPayload }
   : K extends "slider" | "spinBox" ? Events & { readonly change: NumberPayload }
   : K extends "dateInput" ? Events & { readonly change: ValuePayload }
-  : K extends "list" | "tabs" ? Events & { readonly change: IndexPayload; readonly activate: IndexPayload }
+  : K extends "list" ? Events & { readonly change: IndexPayload; readonly activate: IndexPayload }
+  : K extends "tabs" ? Events & { readonly change: IndexPayload }
   : K extends "table" ? Events & { readonly change: RowPayload; readonly activate: RowPayload }
   : K extends "tree" ? Events & { readonly change: NodePayload; readonly activate: NodePayload }
   : K extends "action" ? { readonly triggered: TriggeredPayload }
-  : K extends "trayIcon" ? { readonly activated: TrayPayload }
+  : K extends "trayIcon" ? { readonly activate: TrayPayload }
   : K extends "window" ? { readonly close: ClosePayload }
   : K extends "menuBar" | "menu" | "contextMenu" | "separator" ? {}
   : Events
@@ -797,7 +781,8 @@ export class VoidElement<
    */
   style(style: Style): this {
     const next: Mutable<Style> = { ...(this.elementProps as { style?: Style }).style }
-    for (const [key, value] of styleEntries(style)) {
+    // oxlint-disable-next-line effecttsgo/prefer-effect-record -- Style is an interface, so it has no index signature for effect/Record's types
+    for (const [key, value] of Object.entries(style)) {
       if (value === undefined) delete next[key as keyof Style]
       else (next as Record<string, unknown>)[key] = value
     }
@@ -1103,7 +1088,7 @@ export class VoidElement<
    * @since 0.1.0
    */
   title<N extends NG.QGroupBox | NG.QWidget | NG.QMainWindow | NG.QMenu>(
-    this: VoidElement<Msg, R, E, N, Tag>,
+    this: VoidElement<Msg, R, E, N, "group" | "tab" | "window" | "menu">,
     title: string
   ): this {
     return this.prop("title", title) as any

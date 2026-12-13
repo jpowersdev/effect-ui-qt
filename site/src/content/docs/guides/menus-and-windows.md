@@ -44,12 +44,12 @@ Any widget takes a `contextMenu` child. It opens on a right-click.
 ## Tray icons
 
 ```ts
-h.trayIcon.icon(iconPath).tooltip("Notes").on("activated", Msg.ActivatedTray()).children(
+h.trayIcon.icon(iconPath).tooltip("Notes").on("activate", Msg.ActivatedTray()).children(
   h.menu.children(h.action.on("triggered", Msg.PressedQuit()).children("Quit Notes"))
 )
 ```
 
-The `activated` payload's `reason` is `"trigger"`, `"doubleClick"`, `"middleClick"` or `"context"`.
+The `activate` payload's `reason` is `"trigger"`, `"doubleClick"`, `"middleClick"` or `"context"`.
 
 ## File dialogs
 

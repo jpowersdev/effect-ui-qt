@@ -475,6 +475,7 @@ const steps = (driver: Play.Driver, { events, focus }: Run) => {
     activate: (target: Locator.Locator, at: number | string) =>
       driver.step("activate", (action) => {
         const element = action.find(target)
+        if (element.tag === "tabs") throw new Error("QtPlay.activate: <tabs> has no activate event; use pick")
         const [, payload] = itemOf(element, at, "activate")
         action.send(element, "activate", payload)
       }),
