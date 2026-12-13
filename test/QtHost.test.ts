@@ -665,9 +665,9 @@ describe("hardening and lifecycle guarantees", () => {
       assert.deepStrictEqual(app.root.model(), { blocked: 1, allowed: 1 })
     }))
 
-  it.effect("completes Root.closed if QtHost.layer onOpen closes the window synchronously", () =>
+  it.effect("completes MainWindow.closed if QtHost.layer onOpen closes the window synchronously", () =>
     Effect.gen(function*() {
-      const { closed } = yield* QtHost.Root
+      const { closed } = yield* QtHost.MainWindow
       const done = yield* Deferred.isDone(closed)
       assert.isTrue(done)
       // oxlint-disable-next-line effecttsgo/strict-effect-provide -- tests QtHost.layer's own initialization order
@@ -676,7 +676,7 @@ describe("hardening and lifecycle guarantees", () => {
   it.effect("skips sibling global listeners unsubscribed during dispatch", () =>
     Effect.gen(function*() {
       const win = yield* QtHost.openWindow()
-      const ctx = QtHost.windowServices(win)
+      const ctx = yield* QtHost.makeWindowServices(win)
       const events = Context.get(ctx, QtSubscription.GlobalEvents)
       const calls: Array<string> = []
       let offSecond = () => {}
@@ -759,7 +759,7 @@ describe("hardening and lifecycle guarantees", () => {
     Effect.gen(function*() {
       let opened = 0
       const win = yield* QtHost.openWindow()
-      const ctx = QtHost.windowServices(win, {
+      const ctx = yield* QtHost.makeWindowServices(win, {
         onDialog: () => {
           opened++
         }
