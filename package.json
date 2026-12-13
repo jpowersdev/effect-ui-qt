@@ -60,6 +60,7 @@
     "notes": "$QODE examples/notes/main.ts",
     "gallery": "$QODE examples/gallery/main.ts",
     "tasks": "$QODE examples/tasks/qt/main.ts",
+    "universe": "$QODE examples/effect-universe/main.ts",
     "prepack": "pnpm build"
   },
   "peerDependencies": {
