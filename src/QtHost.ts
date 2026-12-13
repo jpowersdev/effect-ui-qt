@@ -205,7 +205,7 @@ export interface MakeHostOptions {
  * **Details**
  *
  * The host keeps the node tree itself and lays widgets out with NodeGui's
- * FlexLayout. It implements the optional `unmounting`, `hot` and
+ * FlexLayout. It implements the optional `visible`, `unmounting`, `hot` and
  * `removeChildren` hooks. With the `QT_HOST_TRACE` environment variable set,
  * it logs each `insertBefore` and `remove` call the renderer makes to stderr.
  *
@@ -1054,6 +1054,18 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       }
     },
 
+    visible(node) {
+      if (!isAttached(node)) return false
+      for (let at: HostNode | undefined = node; at !== undefined; at = parents.get(at)) {
+        if (at instanceof QWidget && hidden.has(at)) return false
+        const parent = parents.get(at)
+        if (parent instanceof QTabWidget && at instanceof QWidget && tags.get(at) === "tab") {
+          if (parent.currentIndex() !== pageIndex(parent, at)) return false
+        }
+      }
+      return true
+    },
+
     elements: [Qt.name],
     // Hot reload: a dev runtime (`QtHot`) swaps a mounted component's code in
     // place through the hook `Renderer.mount` registers. No-op in production.
@@ -1271,8 +1283,11 @@ export const windowServices = (
     const preventDefault = () => {
       prevented = true
     }
-    // A copy: a listener may remove itself.
-    for (const listener of Arr.fromIterable(listeners.get(event) ?? [])) {
+    const set = listeners.get(event)
+    if (set === undefined) return false
+    // A copy: a listener may remove itself or a later listener.
+    for (const listener of Arr.fromIterable(set)) {
+      if (!set.has(listener)) continue
       listener({ ...payload, defaultPrevented: prevented }, preventDefault)
     }
     return prevented
@@ -1290,7 +1305,14 @@ export const windowServices = (
   window.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
     if ((listeners.get("keypress")?.size ?? 0) === 0) return
     const key = new QKeyEvent(native)
-    const payload = QtKeyboard.payload(key.key(), key.modifiers(), key.text(), key.isAutoRepeat(), false)
+    const active = window.focusWidget() as QWidget | null | undefined
+    const payload = QtKeyboard.payload(
+      key.key(),
+      key.modifiers(),
+      key.text(),
+      key.isAutoRepeat(),
+      isEditable(active ?? undefined)
+    )
     if (offer("keypress", payload)) {
       key.accept()
       window.setEventProcessed(true)
@@ -1323,8 +1345,9 @@ export const windowServices = (
       shortcut.setContext(ShortcutContext.WindowShortcut)
       shortcut.addEventListener("activated", listener)
       return () => {
+        if ((shortcut as { native?: unknown }).native == null) return
         shortcut.setEnabled(false)
-        shortcut.delete()
+        shortcut.deleteLater()
       }
     }
   }
@@ -1413,16 +1436,19 @@ export const layer = (
   options?: WindowOptions
 ): Layer.Layer<Renderer.Renderer | Qt.Host | Root> =>
   Layer.effectContext(
-    openWindow(options).pipe(Effect.map((win) => {
-      win.window.show()
-      options?.onOpen?.(win.window)
-      return windowServices(win).pipe(
-        Context.add(Renderer.Renderer, {
-          host: makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
-        }),
+    Effect.gen(function*() {
+      const win = yield* openWindow(options)
+      const services = windowServices(win)
+      const host = makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
+      yield* Effect.sync(() => {
+        win.window.show()
+        options?.onOpen?.(win.window)
+      })
+      return services.pipe(
+        Context.add(Renderer.Renderer, { host }),
         Context.add(Root, win)
       )
-    }))
+    })
   )
 
 // ---------------------------------------------------------------------------

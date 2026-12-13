@@ -1,12 +1,22 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
 import { assert, describe, it } from "@effect/vitest"
-import { QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, type QWidget } from "@nodegui/nodegui"
-import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
-import { UiSchema, type View } from "effect/ui"
+import {
+  QApplication,
+  QCheckBox,
+  QComboBox,
+  QLabel,
+  QLineEdit,
+  QPlainTextEdit,
+  QScrollArea,
+  type QWidget
+} from "@nodegui/nodegui"
+import { Array as Arr, Context, Deferred, Effect, Layer, Option, Schema, String as Str } from "effect"
+import { Component, UiSchema, type View } from "effect/ui"
+import { TestHost } from "effect/ui/testing"
 import { Counter } from "../examples/counter/Counter.ts"
 import { Showcase } from "../examples/showcase/Showcase.ts"
-import { Qt } from "../src/index.ts"
-import { QtTest } from "../src/testing/index.ts"
+import { Qt, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
+import { QtPlay, QtTest } from "../src/testing/index.ts"
 
 const labelText = (widget: QWidget) => (widget as QLabel).text()
 const only = <W extends QWidget>(app: QtTest.MountedApp<any, any, any>, type: new(...args: any) => W): W => {
@@ -567,4 +577,128 @@ describe("hardening and lifecycle guarantees", () => {
       assert.strictEqual(field.placeholderText(), "")
       assert.strictEqual(field.toolTip(), "")
     }))
+
+  it.effect("filters window key presses and shortcuts for hidden subtrees via Host.visible", () =>
+    Effect.gen(function*() {
+      const KeyMsg = UiSchema.TaggedEnum({ Key: {}, Shortcut: {} })
+      const Child = Qt.component({ name: "KeyChild", model: Schema.Finite, message: KeyMsg }).make({
+        init: () => 0,
+        update: {
+          Key: ($) => $.model + 1,
+          Shortcut: ($) => $.model + 10
+        },
+        subscriptions: () => [
+          QtSubscription.onKeyPress(({ key }) => key === "f5" ? KeyMsg.Key() : undefined),
+          QtSubscription.shortcuts([{ keys: "Ctrl+K", message: KeyMsg.Shortcut() }])
+        ],
+        view: (h, count) => h.text.attr("id", "child-count").children(`count:${count}`)
+      })
+      const ParentMsg = UiSchema.TaggedEnum({ Show: { shown: Schema.Boolean } })
+      const Parent = Qt.component({
+        name: "KeyParent",
+        model: Schema.Boolean,
+        message: ParentMsg,
+        children: () => ({ child: Component.child(Child, { key: "child", props: {} }) })
+      }).make({
+        init: () => false,
+        update: { Show: (_, { shown }) => shown },
+        view: (h, shown) =>
+          h.view.children(
+            h.button.attr("id", "btn").children("Focus"),
+            h.view.visible(shown).children(h.children.child())
+          )
+      })
+      const app = yield* QtTest.mount(Parent, {})
+      yield* app.pressKey("#btn", "f5")
+      yield* app.shortcut("Ctrl+K")
+      assert.strictEqual((app.find("#child-count") as QLabel).text(), "count:0", "hidden child ignores window input")
+      app.root.send(ParentMsg.Show({ shown: true }))
+      yield* app.settle
+      yield* app.pressKey("#btn", "f5")
+      yield* app.shortcut("Ctrl+K")
+      assert.strictEqual((app.find("#child-count") as QLabel).text(), "count:11", "shown child hears window input")
+    }))
+
+  it.effect("marks window keypress payloads editable when a text field holds focus", () =>
+    Effect.gen(function*() {
+      const KeyMsg = UiSchema.TaggedEnum({ Blocked: {}, Allowed: {} })
+      const App = Qt.component({
+        name: "EditableWindowKey",
+        model: Schema.Struct({ blocked: Schema.Finite, allowed: Schema.Finite }),
+        message: KeyMsg
+      }).make({
+        init: () => ({ blocked: 0, allowed: 0 }),
+        update: {
+          Blocked: ($) => $.evolve({ blocked: (n) => n + 1 }),
+          Allowed: ($) => $.evolve({ allowed: (n) => n + 1 })
+        },
+        subscriptions: () => [
+          QtSubscription.onKeyPress(QtKeyboard.match([
+            { key: "f5", message: KeyMsg.Blocked() },
+            { key: "f6", message: KeyMsg.Allowed(), whileTyping: true }
+          ]))
+        ],
+        view: (h) => h.view.children(h.input.attr("id", "edit"), h.button.attr("id", "btn").children("Other"))
+      })
+      const app = yield* QtTest.mount(App, {})
+      yield* app.pressKey("#edit", "f5")
+      yield* app.pressKey("#edit", "f6")
+      assert.deepStrictEqual(app.root.model(), { blocked: 0, allowed: 1 })
+      yield* app.pressKey("#btn", "f5")
+      assert.deepStrictEqual(app.root.model(), { blocked: 1, allowed: 1 })
+    }))
+
+  it.effect("completes Root.closed if QtHost.layer onOpen closes the window synchronously", () =>
+    Effect.gen(function*() {
+      const { closed } = yield* QtHost.Root
+      const done = yield* Deferred.isDone(closed)
+      assert.isTrue(done)
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- tests QtHost.layer's own initialization order
+    }).pipe(Effect.provide(QtHost.layer({ onOpen: (window) => window.close() }))))
+
+  it.effect("skips sibling global listeners unsubscribed during dispatch", () =>
+    Effect.gen(function*() {
+      const win = yield* QtHost.openWindow()
+      const ctx = QtHost.windowServices(win)
+      const events = Context.get(ctx, QtSubscription.GlobalEvents)
+      const calls: Array<string> = []
+      let offSecond = () => {}
+      events.listen("resize", () => {
+        calls.push("first")
+        offSecond()
+      })
+      offSecond = events.listen("resize", () => {
+        calls.push("second")
+      })
+      win.window.show()
+      QApplication.instance().processEvents()
+      calls.length = 0
+      win.window.resize(512, 340)
+      QApplication.instance().processEvents()
+      assert.deepStrictEqual(calls, ["first"])
+    }))
+
+  it.effect("toggles checkable actions in QtPlay.click", () =>
+    Effect.gen(function*() {
+      const ActionMsg = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } })
+      const App = Qt.component({ name: "CheckableAction", model: Schema.Boolean, message: ActionMsg }).make({
+        init: () => false,
+        update: { Toggled: (_, { checked }) => checked },
+        view: (h, checked) =>
+          h.view.children(
+            h.menuBar.children(
+              h.menu.title("File").children(
+                h.action.checkable(true).checked(checked).on(
+                  "triggered",
+                  ({ checked }) => ActionMsg.Toggled({ checked })
+                ).children("Auto Save")
+              )
+            )
+          )
+      })
+      const play = yield* QtPlay.make(App, {})
+      yield* play.click("Auto Save")
+      assert.isTrue(play.root.model())
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- isolated TestHost test
+    }).pipe(Effect.provide(Layer.empty.pipe(Layer.merge(TestHost.layer())))))
 })
