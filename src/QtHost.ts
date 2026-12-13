@@ -6,7 +6,7 @@
  *
  * Most apps need only {@link run}. {@link layer} provides the same window as a
  * Layer to mount into yourself, and {@link makeHost}, {@link openWindow} and
- * {@link windowServices} are the pieces both are built from, such as for a
+ * {@link makeWindowServices} are the pieces both are built from, such as for a
  * test harness.
  *
  * @stability experimental
@@ -220,7 +220,7 @@ export interface MakeHostOptions {
  * **When to use**
  *
  * Use to mount into a window you open yourself, as `QtTest` does, together
- * with {@link openWindow} and {@link windowServices}.
+ * with {@link openWindow} and {@link makeWindowServices}.
  *
  * **Details**
  *
@@ -1205,9 +1205,20 @@ export interface WindowOptions {
    * @default 320
    */
   readonly height?: number | undefined
+}
+
+/**
+ * Options accepted by {@link layer}: the window's dimensions and title, plus
+ * optional application-wide stylesheet and open callback.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.2.0
+ */
+export interface LayerOptions extends WindowOptions {
   /** An application-wide Qt stylesheet, set on the `QApplication` rather than the window. */
-  readonly styleSheet?: string | undefined
-  /** Called once the window is shown, such as to drive it from a script. {@link openWindow} ignores it. */
+  readonly applicationStyleSheet?: string | undefined
+  /** Called once the window is shown, such as to drive it from a script. */
   readonly onOpen?: ((window: QMainWindow) => void) | undefined
 }
 
@@ -1246,18 +1257,16 @@ const quitting = new WeakSet<QMainWindow>()
  *
  * **Details**
  *
- * {@link windowServices} completes its `closed` when the user closes the
+ * {@link makeWindowServices} completes its `closed` when the user closes the
  * window, unless a `QtSubscription.onCloseRequested` refuses, or when
  * `QtCommand.quit()` runs. Closing the Scope closes the window without offering
  * the close for veto, and deletes it once Qt's event loop is back in control.
  *
  * **Gotchas**
  *
- * - The window isn't shown: call `window.show()` once its tree is mounted.
- * - `styleSheet` is set on the whole application and stays after the window
- *   closes.
+ * The window isn't shown: call `window.show()` once its tree is mounted.
  *
- * @see {@link windowServices} for the services that drive the window.
+ * @see {@link makeWindowServices} for the services that drive the window.
  * @stability experimental
  * @category constructors
  * @since 0.1.0
@@ -1270,7 +1279,6 @@ export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never
       windowStacks.set(window, makeWindowStack())
       if (options?.title !== undefined) window.setWindowTitle(options.title)
       window.resize(options?.width ?? 480, options?.height ?? 320)
-      if (options?.styleSheet !== undefined) QApplication.instance().setStyleSheet(options.styleSheet)
       const root = new QWidget()
       root.setObjectName("root")
       root.setLayout(new FlexLayout())
@@ -1290,7 +1298,7 @@ export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never
   )
 
 /**
- * Options accepted by {@link windowServices}.
+ * Options accepted by {@link makeWindowServices}.
  *
  * @stability experimental
  * @category models
@@ -1302,147 +1310,168 @@ export interface WindowServicesOptions {
 }
 
 /**
- * Returns the `Qt.Host` for an open window, with its
- * `QtSubscription.GlobalEvents`.
+ * Attaches window listeners for the life of the Scope and returns the
+ * `Qt.Host` and `QtSubscription.GlobalEvents` services for an open window.
  *
  * **Details**
  *
  * It listens to the window's close, key, resize and activation events for
  * `QtSubscription`, completes the window's `closed` when it closes or
- * `QtCommand.quit()` runs, and opens dialogs over the window the user is in.
- * `GlobalEvents` is a Reference, so it doesn't show in the type.
+ * `QtCommand.quit()` runs, opens dialogs over the window the user is in, and
+ * removes its listeners when the Scope closes. `GlobalEvents` is a Reference,
+ * so it doesn't show in the type.
  *
  * @see {@link openWindow} for the window it serves.
  * @stability experimental
  * @category constructors
- * @since 0.1.0
+ * @since 0.2.0
  */
-export const windowServices = (
+export const makeWindowServices = (
   { closed, root, window }: Window,
   options?: WindowServicesOptions
-): Context.Context<Qt.Host> => {
-  const windows = stackFor(window)
-  const listeners = new Map<string, Set<Listener>>()
-  const done = () => Deferred.doneUnsafe(closed, Exit.void)
+): Effect.Effect<Context.Context<Qt.Host>, never, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const windows = stackFor(window)
+      const listeners = new Map<string, Set<Listener>>()
+      const done = () => Deferred.doneUnsafe(closed, Exit.void)
 
-  // Offers an event to its listeners; true when one prevented it.
-  const offer = (event: keyof QtSubscription.WindowEvents, payload: object): boolean => {
-    let prevented = false
-    const preventDefault = () => {
-      prevented = true
-    }
-    const set = listeners.get(event)
-    if (set === undefined) return false
-    // A copy: a listener may remove itself or a later listener.
-    for (const listener of Arr.fromIterable(set)) {
-      if (!set.has(listener)) continue
-      listener({ ...payload, defaultPrevented: prevented }, preventDefault)
-    }
-    return prevented
-  }
+      // Offers an event to its listeners; true when one prevented it.
+      const offer = (event: keyof QtSubscription.WindowEvents, payload: object): boolean => {
+        let prevented = false
+        const preventDefault = () => {
+          prevented = true
+        }
+        const set = listeners.get(event)
+        if (set === undefined) return false
+        // A copy: a listener may remove itself or a later listener.
+        for (const listener of Arr.fromIterable(set)) {
+          if (!set.has(listener)) continue
+          listener({ ...payload, defaultPrevented: prevented }, preventDefault)
+        }
+        return prevented
+      }
 
-  window.addEventListener(WidgetEventTypes.Close, (native: any) => {
-    if (!quitting.has(window) && offer("close", {})) {
-      // Refused: QWidget::closeEvent would accept it again, so skip it.
-      new QKeyEvent(native).ignore()
-      window.setEventProcessed(true)
-      return
-    }
-    done()
-  })
-  window.addEventListener(WidgetEventTypes.KeyPress, (native: any) => {
-    if ((listeners.get("keypress")?.size ?? 0) === 0) return
-    const key = new QKeyEvent(native)
-    const active = window.focusWidget() as QWidget | null | undefined
-    const payload = QtKeyboard.payload(
-      key.key(),
-      key.modifiers(),
-      key.text(),
-      key.isAutoRepeat(),
-      isEditable(active ?? undefined)
-    )
-    if (offer("keypress", payload)) {
-      key.accept()
-      window.setEventProcessed(true)
-    }
-  })
-  window.addEventListener(WidgetEventTypes.Resize, () => {
-    const size = window.size()
-    offer("resize", { width: size.width(), height: size.height() })
-  })
-  window.addEventListener(WidgetEventTypes.WindowActivate, () => {
-    windows.raise(window)
-    offer("activation", { active: true })
-  })
-  window.addEventListener(WidgetEventTypes.WindowDeactivate, () => {
-    offer("activation", { active: false })
-  })
+      const onClose = (native: any) => {
+        if (!quitting.has(window) && offer("close", {})) {
+          // Refused: QWidget::closeEvent would accept it again, so skip it.
+          new QKeyEvent(native).ignore()
+          window.setEventProcessed(true)
+          return
+        }
+        done()
+      }
+      const onKeyPress = (native: any) => {
+        if ((listeners.get("keypress")?.size ?? 0) === 0) return
+        const key = new QKeyEvent(native)
+        const active = window.focusWidget() as QWidget | null | undefined
+        const payload = QtKeyboard.payload(
+          key.key(),
+          key.modifiers(),
+          key.text(),
+          key.isAutoRepeat(),
+          isEditable(active ?? undefined)
+        )
+        if (offer("keypress", payload)) {
+          key.accept()
+          window.setEventProcessed(true)
+        }
+      }
+      const onResize = () => {
+        const size = window.size()
+        offer("resize", { width: size.width(), height: size.height() })
+      }
+      const onActivate = () => {
+        windows.raise(window)
+        offer("activation", { active: true })
+      }
+      const onDeactivate = () => {
+        offer("activation", { active: false })
+      }
 
-  const events: QtSubscription.GlobalEvents = {
-    listen: (event, listener) => {
-      let set = listeners.get(event)
-      if (set === undefined) listeners.set(event, set = new Set())
-      set.add(listener)
-      return () => {
-        set.delete(listener)
-      }
-    },
-    shortcut: (keys, listener) => {
-      const shortcut = new QShortcut(window)
-      shortcut.setKey(new QKeySequence(keys))
-      shortcut.setContext(ShortcutContext.WindowShortcut)
-      shortcut.addEventListener("activated", listener)
-      return () => {
-        if (!isAlive(shortcut)) return
-        shortcut.setEnabled(false)
-        shortcut.deleteLater()
-      }
-    }
-  }
+      window.addEventListener(WidgetEventTypes.Close, onClose)
+      window.addEventListener(WidgetEventTypes.KeyPress, onKeyPress)
+      window.addEventListener(WidgetEventTypes.Resize, onResize)
+      window.addEventListener(WidgetEventTypes.WindowActivate, onActivate)
+      window.addEventListener(WidgetEventTypes.WindowDeactivate, onDeactivate)
 
-  return Context.make(Qt.Host, {
-    focus: (node) => node.setFocus(),
-    blur: (node) => node.clearFocus(),
-    measure: (node) => mapRect(node, root),
-    scrollTo: (node, position) => {
-      if (typeof position === "number") node.verticalScrollBar().setValue(position)
-      else {
-        node.horizontalScrollBar().setValue(position.x)
-        node.verticalScrollBar().setValue(position.y)
+      const events: QtSubscription.GlobalEvents = {
+        listen: (event, listener) => {
+          let set = listeners.get(event)
+          if (set === undefined) listeners.set(event, set = new Set())
+          set.add(listener)
+          return () => {
+            set.delete(listener)
+          }
+        },
+        shortcut: (keys, listener) => {
+          const shortcut = new QShortcut(window)
+          shortcut.setKey(new QKeySequence(keys))
+          shortcut.setContext(ShortcutContext.WindowShortcut)
+          shortcut.addEventListener("activated", listener)
+          return () => {
+            if (!isAlive(shortcut)) return
+            shortcut.setEnabled(false)
+            shortcut.deleteLater()
+          }
+        }
       }
-    },
-    scrollBy: (node, delta) => {
-      const v = node.verticalScrollBar()
-      if (typeof delta === "number") v.setValue(v.value() + delta)
-      else {
-        const h = node.horizontalScrollBar()
-        h.setValue(h.value() + delta.x)
-        v.setValue(v.value() + delta.y)
-      }
-    },
-    readClipboard: (mode) => QApplication.clipboard()?.text(clipboardMode(mode)) ?? "",
-    writeClipboard: (text, mode) => QApplication.clipboard()?.setText(text, clipboardMode(mode)),
-    // Over the window the user is in: a `window` element's, else the main one.
-    fileDialog: (dialog, signal) => Dialogs.fileDialog(windows.top(window), dialog, signal, options?.onDialog),
-    messageBox: (box, signal) => Dialogs.messageBox(windows.top(window), box, signal, options?.onDialog),
-    quit: done
-  }).pipe(Context.add(QtSubscription.GlobalEvents, events))
-}
+
+      const context = Context.make(Qt.Host, {
+        focus: (node) => node.setFocus(),
+        blur: (node) => node.clearFocus(),
+        measure: (node) => mapRect(node, root),
+        scrollTo: (node, position) => {
+          if (typeof position === "number") node.verticalScrollBar().setValue(position)
+          else {
+            node.horizontalScrollBar().setValue(position.x)
+            node.verticalScrollBar().setValue(position.y)
+          }
+        },
+        scrollBy: (node, delta) => {
+          const v = node.verticalScrollBar()
+          if (typeof delta === "number") v.setValue(v.value() + delta)
+          else {
+            const h = node.horizontalScrollBar()
+            h.setValue(h.value() + delta.x)
+            v.setValue(v.value() + delta.y)
+          }
+        },
+        readClipboard: (mode) => QApplication.clipboard()?.text(clipboardMode(mode)) ?? "",
+        writeClipboard: (text, mode) => QApplication.clipboard()?.setText(text, clipboardMode(mode)),
+        // Over the window the user is in: a `window` element's, else the main one.
+        fileDialog: (dialog, signal) => Dialogs.fileDialog(windows.top(window), dialog, signal, options?.onDialog),
+        messageBox: (box, signal) => Dialogs.messageBox(windows.top(window), box, signal, options?.onDialog),
+        quit: done
+      }).pipe(Context.add(QtSubscription.GlobalEvents, events))
+
+      return { context, onClose, onKeyPress, onResize, onActivate, onDeactivate }
+    }),
+    ({ onActivate, onClose, onDeactivate, onKeyPress, onResize }) =>
+      Effect.sync(() => {
+        if (!isAlive(window)) return
+        window.removeEventListener(WidgetEventTypes.Close, onClose)
+        window.removeEventListener(WidgetEventTypes.KeyPress, onKeyPress)
+        window.removeEventListener(WidgetEventTypes.Resize, onResize)
+        window.removeEventListener(WidgetEventTypes.WindowActivate, onActivate)
+        window.removeEventListener(WidgetEventTypes.WindowDeactivate, onDeactivate)
+      })
+  ).pipe(Effect.map(({ context }) => context))
 
 /**
- * Service holding the window {@link layer} opened, to mount into with
+ * Service holding the main window {@link layer} opened, to mount into with
  * `Renderer.mount(…, root)`.
  *
  * @stability experimental
  * @category services
- * @since 0.1.0
+ * @since 0.2.0
  */
-export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui-qt/QtHost/Root") {}
+export class MainWindow extends Context.Service<MainWindow, Window>()("@jpowersdev/effect-ui-qt/QtHost/MainWindow") {}
 
 /**
  * Layer that opens and shows a window for its lifetime, providing
  * `Renderer.Renderer`, `Qt.Host`, `QtSubscription.GlobalEvents` and
- * {@link Root} for it.
+ * {@link MainWindow} for it.
  *
  * **When to use**
  *
@@ -1453,6 +1482,8 @@ export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui
  *
  * - The window is shown before anything mounts, so it can appear empty at
  *   first.
+ * - `applicationStyleSheet` is set on the whole `QApplication` and stays after
+ *   the window closes.
  * - Releasing the Layer closes the window but, unlike {@link run}, doesn't
  *   quit the Qt application.
  *
@@ -1465,7 +1496,7 @@ export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui
  * import { Counter } from "./Counter.ts"
  *
  * Effect.gen(function*() {
- *   const { closed, root } = yield* QtHost.Root
+ *   const { closed, root } = yield* QtHost.MainWindow
  *   yield* Renderer.mount(Counter, {}, root)
  *   yield* Deferred.await(closed)
  * }).pipe(
@@ -1481,12 +1512,15 @@ export class Root extends Context.Service<Root, Window>()("@jpowersdev/effect-ui
  * @since 0.1.0
  */
 export const layer = (
-  options?: WindowOptions
-): Layer.Layer<Renderer.Renderer | Qt.Host | Root> =>
+  options?: LayerOptions
+): Layer.Layer<Renderer.Renderer | Qt.Host | MainWindow> =>
   Layer.effectContext(
     Effect.gen(function*() {
       const win = yield* openWindow(options)
-      const services = windowServices(win)
+      if (options?.applicationStyleSheet !== undefined) {
+        yield* Effect.sync(() => QApplication.instance().setStyleSheet(options.applicationStyleSheet!))
+      }
+      const services = yield* makeWindowServices(win)
       const host = makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
       yield* Effect.sync(() => {
         win.window.show()
@@ -1494,7 +1528,7 @@ export const layer = (
       })
       return services.pipe(
         Context.add(Renderer.Renderer, { host }),
-        Context.add(Root, win)
+        Context.add(MainWindow, win)
       )
     })
   )
@@ -1508,9 +1542,9 @@ export const layer = (
  *
  * @stability experimental
  * @category models
- * @since 0.1.0
+ * @since 0.2.0
  */
-export interface MountOptions<V extends View.Elements, RF = never, Events = unknown> {
+export interface RunOptions<V extends View.Elements, RF = never, Events = unknown> {
   /** Receives the root's events in emission order, as for `Renderer.mount`. */
   readonly onEmit?: ((event: Events) => void) | undefined
   /** Draws the root's view when it fails, as for `Renderer.mount`. */
@@ -1519,6 +1553,10 @@ export interface MountOptions<V extends View.Elements, RF = never, Events = unkn
     | undefined
   /** The window to open. */
   readonly window?: WindowOptions | undefined
+  /** An application-wide Qt stylesheet, set on the `QApplication` rather than the window. */
+  readonly applicationStyleSheet?: string | undefined
+  /** Called once the window is shown, such as to drive it from a script. */
+  readonly onOpen?: ((window: QMainWindow) => void) | undefined
 }
 
 /**
@@ -1545,7 +1583,9 @@ export type QtRoot<V> = [Renderer.HostOf<V>] extends [Qt.Host] ? unknown
  *
  * **Gotchas**
  *
- * Start the app with `qode`, not `node`: qode runs Qt's event loop.
+ * - Start the app with `qode`, not `node`: qode runs Qt's event loop.
+ * - `applicationStyleSheet` is set on the whole `QApplication` and stays after
+ *   the window closes.
  *
  * **Example** (Running a counter)
  *
@@ -1577,22 +1617,28 @@ export type QtRoot<V> = [Renderer.HostOf<V>] extends [Qt.Host] ? unknown
 export const run = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RF = never, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & QtRoot<V>,
   props: Component.PropsInput<Props, never, RP>,
-  options?: MountOptions<V, RF, Events>
+  options?: RunOptions<V, RF, Events>
 ): Effect.Effect<void, never, Exclude<R | RF | RP, Qt.Host>> =>
   Effect.scoped(
     Effect.gen(function*() {
       const win = yield* openWindow(options?.window)
+      if (options?.applicationStyleSheet !== undefined) {
+        yield* Effect.sync(() => QApplication.instance().setStyleSheet(options.applicationStyleSheet!))
+      }
       const host = makeHost({ window: win.window, onTitle: (title) => win.window.setWindowTitle(title) })
+      const services = yield* makeWindowServices(win)
       yield* Effect.provideContext(
         Renderer.mount(component as any, props as any, win.root, {
           onEmit: options?.onEmit,
           fallback: options?.fallback as any
         }),
-        windowServices(win).pipe(Context.add(Renderer.Renderer, { host }))
+        services.pipe(Context.add(Renderer.Renderer, { host }))
       )
       // Shown once the first render is in, so the window never opens empty.
-      win.window.show()
-      options?.window?.onOpen?.(win.window)
+      yield* Effect.sync(() => {
+        win.window.show()
+        options?.onOpen?.(win.window)
+      })
       yield* Deferred.await(win.closed)
     })
   ).pipe(Effect.ensuring(Effect.sync(() => QApplication.instance().quit()))) as any

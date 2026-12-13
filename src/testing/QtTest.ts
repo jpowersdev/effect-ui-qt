@@ -170,18 +170,17 @@ export interface MountedApp<out Model, in Msg, in Props = never> {
 }
 
 /**
- * Options for {@link mount}'s window: its title, size and application-wide
- * stylesheet. The window is 480 by 320 unless set.
- *
- * **Gotchas**
- *
- * `mount` doesn't call `onOpen`.
+ * Options for {@link mount}'s window: its title, size and optional
+ * application-wide stylesheet. The window is 480 by 320 unless set.
  *
  * @stability experimental
  * @category models
  * @since 0.1.0
  */
-export interface TestOptions extends QtHost.WindowOptions {}
+export interface TestOptions extends QtHost.WindowOptions {
+  /** An application-wide Qt stylesheet, set on the `QApplication`. */
+  readonly applicationStyleSheet?: string | undefined
+}
 
 const textOf = (widget: QWidget): string | undefined =>
   widget instanceof QLabel || widget instanceof QPushButton || widget instanceof QCheckBox ||
@@ -316,6 +315,9 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
     )
     const win = yield* QtHost.openWindow({ width: 480, height: 320, ...options })
     opened = win.window
+    if (options?.applicationStyleSheet !== undefined) {
+      yield* Effect.sync(() => QApplication.instance().setStyleSheet(options.applicationStyleSheet!))
+    }
     const host = QtHost.makeHost({
       window: win.window,
       onTitle: (title) => {
@@ -326,7 +328,7 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       onFree: (node) => live.delete(node),
       dispose: (node) => doomed.push(node)
     })
-    const services = QtHost.windowServices(win, {
+    const services = yield* QtHost.makeWindowServices(win, {
       onDialog: (dialog) => {
         dialogs.push(dialog)
       }
