@@ -19,3 +19,27 @@ hero:
       icon: external
       variant: minimal
 ---
+
+import { Card, CardGrid } from "@astrojs/starlight/components"
+
+![The same checklist app on Linux, macOS and Windows](../../../../docs/three-desktops.png)
+
+<CardGrid>
+  <Card title="Linux, macOS and Windows" icon="laptop">
+    One codebase rendered with native Qt 6 widgets through NodeGui, with CMake packaging for macOS `.dmg` and Linux
+    `.AppImage`.
+  </Card>
+  <Card title="Shared Effect UI logic" icon="puzzle">
+    Write a component's Model and `update` once, then give it a view for Qt desktop alongside web or React Native.
+  </Card>
+  <Card title="Real desktop primitives" icon="setting">
+    Menu bars, context menus, native file and message dialogs, tray icons, extra windows, global shortcuts, clipboard,
+    and drag and drop.
+  </Card>
+  <Card title="Tests two ways + hot reload" icon="approve-check">
+    `QtPlay` runs fast on Effect UI's `TestHost` under plain `vitest` with no Qt. `QtTest` drives real widgets
+    offscreen. Edit running components while keeping state.
+  </Card>
+</CardGrid>
+
+![The tasks example sharing one Effect UI Model and update between Qt desktop and React Native](../../../../docs/tasks-two-hosts.png)
