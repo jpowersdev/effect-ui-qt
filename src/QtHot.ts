@@ -43,6 +43,16 @@ type Exports = Readonly<Record<string, unknown>>
 type Swap = (first: Exports, next: Exports, names: ReadonlyArray<string>) => boolean
 
 /**
+ * What {@link reload} resolved with: `"swapped"`, `"restart"` or `"inactive"`.
+ * Import errors reject the promise rather than resolving with `"failed"`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.2.0
+ */
+export type ReloadOutcome = Exclude<Outcome, "failed">
+
+/**
  * What a reload did: `"swapped"`, `"restart"`, `"inactive"` or `"failed"`.
  *
  * @stability experimental
@@ -96,7 +106,7 @@ const log = (file: string, outcome: Outcome, error?: unknown): void => {
 let generation = 0
 
 // oxlint-disable-next-line effecttsgo/async-function -- a public Promise API, called by hand or from a file watcher, outside any fiber
-const reloadChecked = async (file: string | URL, isActive?: () => boolean): Promise<Outcome> => {
+const reloadChecked = async (file: string | URL, isActive?: () => boolean): Promise<ReloadOutcome> => {
   const url = typeof file === "string" ? pathToFileURL(file).href : file.href
   const swap = (globalThis as unknown as Record<symbol, Swap | undefined>)[swapKey]
   if (swap === undefined) return "inactive"
@@ -142,7 +152,7 @@ const reloadChecked = async (file: string | URL, isActive?: () => boolean): Prom
  * @since 0.1.0
  */
 // oxlint-disable-next-line effecttsgo/async-function -- a public Promise API, called by hand or from a file watcher, outside any fiber
-export const reload = async (file: string | URL): Promise<Outcome> => reloadChecked(file)
+export const reload = async (file: string | URL): Promise<ReloadOutcome> => reloadChecked(file)
 
 const ignoredSegment = (segment: string): boolean => segment === "node_modules" || Str.startsWith(segment, ".")
 

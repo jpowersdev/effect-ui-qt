@@ -39,9 +39,9 @@ export interface ResizePayload {
  *
  * @stability experimental
  * @category events
- * @since 0.1.0
+ * @since 0.2.0
  */
-export interface ClosePayload {}
+export interface CloseRequestPayload {}
 
 /**
  * Payload for {@link onActivationChange}: whether the window became the
@@ -65,7 +65,7 @@ export interface ActivationPayload {
 export interface WindowEvents {
   readonly keypress: Qt.KeyPayload
   readonly resize: ResizePayload
-  readonly close: ClosePayload
+  readonly close: CloseRequestPayload
   readonly activation: ActivationPayload
 }
 
@@ -216,7 +216,7 @@ export const onActivationChange = <Msg>(
  * @since 0.1.0
  */
 export const onCloseRequested = <Msg>(
-  handler: View.Handler<Msg, GlobalPayload<ClosePayload>>,
+  handler: View.Handler<Msg, GlobalPayload<CloseRequestPayload>>,
   options?: View.EventOptions
 ): Subscription.Subscription<Msg> =>
   listenFor("close", handler, { ...options, preventDefault: options?.preventDefault ?? true })
