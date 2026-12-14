@@ -532,7 +532,7 @@ export const EffectUniverse = Qt.component({
             .on("input", ({ value }) => M.EditedQuery({ value })),
           h.text.attr("id", "kbd-badge").children("Ctrl+K")
         ),
-        h.select.attr("id", "sort").style({ width: 200, marginRight: 8 })
+        h.select.attr("id", "sort").style({ marginRight: 8 })
           .options([...SORT_OPTIONS])
           .selectedIndex(model.sortIndex)
           .on("change", ({ index }) => M.SelectedSort({ index })),

@@ -89,14 +89,14 @@ export const darkStyleSheet = `
     color: #e4e4e7;
     border: 1px solid #30303a;
     border-radius: 5px;
-    padding: 4px 24px 4px 10px;
+    padding: 4px 4px 4px 10px;
     font-size: 12px;
   }
   QComboBox:hover {
     border-color: #464655;
   }
   QComboBox::drop-down {
-    subcontrol-origin: padding;
+    subcontrol-origin: border;
     subcontrol-position: top right;
     width: 22px;
     border: none;
