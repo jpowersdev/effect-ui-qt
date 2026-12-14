@@ -1,5 +1,11 @@
 # @jpowersdev/effect-ui-qt
 
+## 0.2.3
+
+### Patch Changes
+
+- [#50](https://github.com/jpowersdev/effect-ui-qt/pull/50) [`e4a88d5`](https://github.com/jpowersdev/effect-ui-qt/commit/e4a88d56d47aaa8ceb2ed08a9a13ce0be0befca3) Thanks [@jpowersdev](https://github.com/jpowersdev)! - Delete each widget's `FlexLayout` before the widget is destroyed to avoid NodeGui's destructor use-after-free on `YGNode`, dispose nested menu and overlay descendants when a subtree unmounts, and unref the `unmounting` thaw timer.
+
 ## 0.2.2
 
 ### Patch Changes

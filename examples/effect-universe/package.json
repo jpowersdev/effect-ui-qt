@@ -10,7 +10,7 @@
     "package": "cmake -S packaging -B build/cmake && cmake --build build/cmake --config Release && cpack -C Release --config build/cmake/CPackConfig.cmake -B build"
   },
   "dependencies": {
-    "@jpowersdev/effect-ui-qt": "^0.2.2",
+    "@jpowersdev/effect-ui-qt": "^0.2.3",
     "@nodegui/nodegui": "^0.74.2",
     "effect": "^4.2.0"
   },
