@@ -1,9 +1,11 @@
 ---
 title: "Inputs"
-description: "Text fields, checkboxes, selects, sliders, spin boxes and dates, each controlled by the Model."
+description: "Controlled text fields, checkboxes, selects, sliders, spin boxes, and date inputs."
 sidebar:
   order: 2
 ---
+
+An input becomes controlled once you bind its value prop (`.value()`, `.checked()`, or `.selectedIndex()`): from then on, the widget mirrors what your Model holds instead of keeping its own state. Leave the value prop off and Qt manages the widget's state itself while still firing events.
 
 ```ts
 update: {
@@ -20,25 +22,28 @@ view: (h, model) =>
     .on("enter", Msg.SubmittedName())
 ```
 
-Every input is controlled: the widget shows what the Model holds. If `update` doesn't take an edit, or changes
-it, the widget is put back once the event has run. Here typing `abc` shows `ABC`.
+Here `.value(model.name)` supplies the text, `on("input", …)` reports what the user typed, and `update` decides what stays. After `update` runs, the host reconciles the widget back to the Model's value, so typing `abc` leaves `ABC` in the field and anything past 16 characters is trimmed.
 
-## Tags
+## Input tags
 
-| Tag         | Widget                        | Value prop          | Event and payload                 |
-| ----------- | ----------------------------- | ------------------- | --------------------------------- |
-| `input`     | `QLineEdit`                   | `.value(string)`    | `input`, `enter`: `{ value }`     |
-| `textarea`  | `QPlainTextEdit`              | `.value(string)`    | `input`: `{ value }`              |
-| `checkbox`  | `QCheckBox`                   | `.checked(boolean)` | `change`: `{ checked }`           |
-| `radio`     | `QRadioButton`                | `.checked(boolean)` | `change`: `{ checked }`           |
-| `select`    | `QComboBox`                   | `.selectedIndex(n)` | `change`: `{ index }`             |
-| `slider`    | `QSlider`                     | `.value(number)`    | `change`: `{ value }`             |
-| `spinBox`   | `QSpinBox`, `QDoubleSpinBox`  | `.value(number)`    | `change`: `{ value }`             |
-| `dateInput` | `QDateEdit`                   | `.value("YYYY-MM-DD")` | `change`: `{ value }`          |
-| `progress`  | `QProgressBar`                | `.value(number)`    |                                   |
-| `button`    | `QPushButton`                 |                     | `clicked`                         |
+Here is a quick lookup for the form controls covered on this page (`list`, `table`, `tree`, and `tabs` use the same controlled-selection pattern; see [Lists, tables, and trees](/effect-ui-qt/guides/data-views/) and the [API reference](/effect-ui-qt/api/qt/) for the full prop lists):
 
-## Checkboxes and selects
+| Tag | Qt widget | Value prop | Event and payload |
+| --- | --- | --- | --- |
+| `input` | `QLineEdit` | `.value(string)` | `input`, `enter`: `{ value }` |
+| `textarea` | `QPlainTextEdit` | `.value(string)` | `input`: `{ value }` |
+| `checkbox` | `QCheckBox` | `.checked(boolean)` | `change`: `{ checked }` |
+| `radio` | `QRadioButton` | `.checked(boolean)` | `change`: `{ checked }` |
+| `select` | `QComboBox` | `.selectedIndex(n)` | `change`: `{ index, text }` |
+| `slider` | `QSlider` | `.value(number)` | `change`: `{ value }` |
+| `spinBox` | `QSpinBox` / `QDoubleSpinBox` | `.value(number)` | `change`: `{ value }` |
+| `dateInput` | `QDateEdit` | `.value("YYYY-MM-DD")` | `change`: `{ value }` |
+| `progress` | `QProgressBar` | `.value(number)` | |
+| `button` | `QPushButton` | | `clicked`: `{ checked }` |
+
+## Checkboxes, selects, and radios
+
+Checkboxes and selects follow the same controlled pattern: pass the current value from your Model and update it from `change`.
 
 ```ts
 h.checkbox.checked(model.subscribed)
@@ -48,7 +53,7 @@ h.select.options(["Small", "Medium", "Large"]).selectedIndex(model.size)
   .on("change", ({ index }) => Msg.ChoseSize({ index }))
 ```
 
-## Radios
+Radios work the same way, with one difference from standard Qt: `effect-ui-qt` turns off Qt's automatic sibling exclusivity (`autoExclusive`), so clicking a radio doesn't uncheck its siblings behind your back. Your Model decides which option is checked:
 
 ```ts
 SIZES.map((size, i) =>
@@ -58,9 +63,9 @@ SIZES.map((size, i) =>
 )
 ```
 
-A radio doesn't turn its siblings off. The Model decides which one is checked.
-
 ## Numbers and dates
+
+Numeric controls share `.range(min, max)` and `.value(n)`, while `dateInput` uses `"YYYY-MM-DD"` ISO strings and opens a calendar popup:
 
 ```ts
 h.spinBox.range(1, 99).value(model.quantity)
@@ -73,10 +78,10 @@ h.progress.range(0, 100).value(model.progress),
 h.dateInput.value(model.date).on("change", ({ value }) => Msg.SetDate({ value }))
 ```
 
-- `.decimals(n)` makes a `spinBox` a `QDoubleSpinBox`.
-- `.prefix()`, `.suffix()`, `.range()` and `.step()` apply to spin boxes.
+`spinBox` also accepts `.prefix()` and `.suffix()`, and both `spinBox` and `slider` accept `.step()`.
+
+Passing `.decimals(n)` tells the host to create a `QDoubleSpinBox` instead of a `QSpinBox`, so adding `.decimals()` later to a spin box created without it has no effect. Include `.decimals(n)` from the first render, or change `.key()` if you need to switch between integer and decimal modes.
 
 ## Context menus
 
-An input's only child is a `contextMenu`, which replaces its own Cut, Copy and Paste menu. See
-[Menus, dialogs and windows](/effect-ui-qt/guides/menus-and-windows/#context-menus).
+Giving a text field (`input` or `textarea`) a `contextMenu` child replaces Qt's built-in Cut, Copy, and Paste menu. See [Context menus](/effect-ui-qt/guides/menus-and-windows/#context-menus) for an example.

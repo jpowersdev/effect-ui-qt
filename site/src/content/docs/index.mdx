@@ -1,12 +1,11 @@
 ---
 title: "effect-ui-qt"
-description: "A desktop host for Effect UI. Linux, macOS and Windows apps from one codebase, rendered with Qt 6 through NodeGui."
+description: "A Qt 6 desktop host for Effect UI. Build Linux, macOS, and Windows desktop apps from one TypeScript codebase."
 template: splash
 editUrl: false
 hero:
-  tagline: Desktop apps for Linux, macOS and Windows with Effect UI, rendered with Qt 6.
-  image:
-    file: ../../../../assets/icon.svg
+  title: Qt 6 desktop apps with Effect UI
+  tagline: Build Linux, macOS, and Windows apps from one TypeScript codebase, rendered with Qt 6 widgets instead of a browser.
   actions:
     - text: Get started
       link: /effect-ui-qt/getting-started/
@@ -20,26 +19,91 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from "@astrojs/starlight/components"
+<section class="home-block home-code">
+  <div class="home-block-header">
+    <h2>What a component looks like</h2>
+    <p>
+      Describe state in a Model, handle Messages in <code>update</code>, listen to the window with
+      <code>subscriptions</code>, and return Qt 6 widgets from <code>view</code>.
+    </p>
+  </div>
 
-![The same checklist app on Linux, macOS and Windows](../../../../docs/three-desktops.png)
+```ts
+const Counter = Qt.component({
+  name: "Counter",
+  model: Schema.Finite,
+  message: Msg
+}).make({
+  init: () => 0,
+  update: {
+    Incremented: ($) => $.model + 1,
+    Decremented: ($) => $.model - 1,
+    Quit: ($) => $.run(QtCommand.quit())
+  },
+  subscriptions: () => [
+    QtSubscription.shortcuts([
+      { keys: "Ctrl+Q", message: Msg.Quit() }
+    ])
+  ],
+  view: (h, count) =>
+    h.view.style({ flexDirection: "row", padding: 24 }).children(
+      h.button.on("clicked", Msg.Decremented()).children("−"),
+      h.text.style({ fontSize: 32 }).children(String(count)),
+      h.button.on("clicked", Msg.Incremented()).children("+")
+    )
+})
+```
 
-<CardGrid>
-  <Card title="Linux, macOS and Windows" icon="laptop">
-    One codebase rendered with native Qt 6 widgets through NodeGui, with CMake packaging for macOS `.dmg`, Windows
-    `.exe`, and Linux `.AppImage`.
-  </Card>
-  <Card title="Shared Effect UI logic" icon="puzzle">
-    Write a component's Model and `update` once, then give it a view for Qt desktop alongside web or React Native.
-  </Card>
-  <Card title="Real desktop primitives" icon="setting">
-    Menu bars, context menus, native file and message dialogs, tray icons, extra windows, global shortcuts, clipboard,
-    and drag and drop.
-  </Card>
-  <Card title="Tests two ways + hot reload" icon="approve-check">
-    `QtPlay` runs fast on Effect UI's `TestHost` under plain `vitest` with no Qt. `QtTest` drives real widgets
-    offscreen. Edit running components while keeping state.
-  </Card>
-</CardGrid>
+  <div class="home-code-footer">
+    Run it directly with <code>npx qode main.mts</code> — see <a href="/effect-ui-qt/getting-started/">Getting started</a> for the complete file.
+  </div>
+</section>
 
-![The tasks example sharing one Effect UI Model and update between Qt desktop and React Native](../../../../docs/tasks-two-hosts.png)
+<section class="home-block">
+  <div class="home-block-header">
+    <h2>Runs on Linux, macOS, and Windows</h2>
+    <p>
+      <code>effect-ui-qt</code> connects Effect UI views to Qt 6 widgets through NodeGui, with
+      platform-styled controls, native file dialogs, and desktop menus. When you're ready to ship,
+      the <a href="/effect-ui-qt/guides/packaging/">packaging guide</a> builds a standalone
+      <code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code>.
+    </p>
+  </div>
+  <div class="home-media">
+
+![The same checklist app on Linux, macOS, and Windows](../../../../docs/three-desktops.png)
+
+  </div>
+</section>
+
+<section class="home-block">
+  <div class="home-block-header">
+    <h2>One model and update, multiple hosts</h2>
+    <p>
+      A component's Model, Messages, and pure <code>update</code> logic don't depend on the
+      renderer — only the <code>view</code> and desktop commands belong to Qt. The
+      <a href="https://github.com/jpowersdev/effect-ui-qt/tree/main/examples/tasks">tasks example</a>
+      shares its state logic between Qt desktop and React Native.
+    </p>
+  </div>
+  <div class="home-media">
+
+![The tasks example sharing one Effect UI model and update between Qt desktop and React Native](../../../../docs/tasks-two-hosts.png)
+
+  </div>
+</section>
+
+<section class="home-block home-pillars">
+  <a class="home-pillar" href="/effect-ui-qt/guides/testing/#qtplay">
+    <span class="home-pillar-title">Headless tests with QtPlay</span>
+    <span class="home-pillar-body">Run component tests under plain <code>vitest</code> with no Qt runtime required.</span>
+  </a>
+  <a class="home-pillar" href="/effect-ui-qt/guides/testing/#qttest">
+    <span class="home-pillar-title">Real widgets with QtTest</span>
+    <span class="home-pillar-body">Mount real Qt widgets offscreen to verify layout, focus, and dialogs.</span>
+  </a>
+  <a class="home-pillar" href="/effect-ui-qt/guides/hot-reload/">
+    <span class="home-pillar-title">State-preserving hot reload</span>
+    <span class="home-pillar-body">Edit views, styles, and handlers in a running window without losing state.</span>
+  </a>
+</section>

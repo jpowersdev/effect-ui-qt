@@ -1,9 +1,11 @@
 ---
 title: "Getting started"
-description: "Install the package, write a counter, and run it with qode on Linux, macOS or Windows."
+description: "Install effect-ui-qt, build a counter app, and run it with qode on Linux, macOS, or Windows."
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components"
+
+`effect-ui-qt` renders Effect UI components as Qt 6 desktop widgets. You'll need Effect 4 (version 4.2 or later, which ships `effect/ui`) and `@nodegui/nodegui`. On supported platforms where NodeGui ships prebuilt Qt and native add-on binaries — macOS Apple silicon, Windows x64, and Linux x86_64 with glibc 2.38+ — you don't need a C++ toolchain or a separate Qt installation. Linux also needs the desktop libraries listed below.
 
 ## Install
 
@@ -14,8 +16,7 @@ import { Tabs, TabItem } from "@astrojs/starlight/components"
 npm install @jpowersdev/effect-ui-qt effect @nodegui/nodegui
 ```
 
-npm may warn about `@nodegui/nodegui`'s and `@nodegui/qode`'s install scripts. They still run, and they
-download Qt and qode.
+npm may warn about install scripts in `@nodegui/nodegui` and `@nodegui/qode`. They still run, and they download Qt and `qode` for your platform.
 
   </TabItem>
   <TabItem label="pnpm">
@@ -24,14 +25,16 @@ download Qt and qode.
 pnpm add --allow-build=@nodegui/nodegui --allow-build=@nodegui/qode @jpowersdev/effect-ui-qt effect @nodegui/nodegui
 ```
 
-pnpm runs dependencies' install scripts only when allowed. NodeGui's two download Qt and qode.
+pnpm skips dependency install scripts unless you allow them. Allowing these two lets NodeGui download its prebuilt Qt and `qode` binaries.
 
   </TabItem>
 </Tabs>
 
-Effect UI ships in `effect` 4.2 and later, as `effect/ui`.
+On Linux, make sure you're on an x86_64 system with glibc 2.38 or later (Ubuntu 24.04+, Debian 13+, Fedora 39+) before installing; see [System requirements](#system-requirements) for details.
 
-## A counter
+## Build a counter
+
+Save this as `main.mts`:
 
 ```ts
 // main.mts
@@ -60,32 +63,49 @@ const Counter = Qt.component({ name: "Counter", model: Schema.Finite, message: M
 QtHost.run(Counter, {}, { window: { title: "Counter", width: 320, height: 140 } }).pipe(Effect.runFork)
 ```
 
+Start it with `qode`:
+
 ```sh
 npx qode main.mts
 ```
 
-- qode is NodeGui's build of Node 24 with Qt's event loop. Start apps with it, not node.
-- It runs TypeScript directly. `.mts` marks the file as an ES module; in a package with `"type": "module"`, `.ts` works too.
+A small window opens showing `−`, `0`, and `+`, and pressing `Ctrl+Q` quits the app.
 
-## What each system needs
+Here's how the pieces fit together: `init` sets the starting Model to `0`, and clicking `+` sends the `Incremented` Message to `update`, which returns the next count. `view` then describes the updated Qt widgets using the `h` element builder, and `QtHost` patches the window to match. Outside inputs work the same way through `subscriptions` — here, a window-wide `Ctrl+Q` shortcut sends `Quit`, whose handler runs `QtCommand.quit()`.
 
-| System           | Needs                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------- |
-| macOS            | Nothing else. CI runs on Apple silicon.                                                   |
-| Windows          | Nothing else. CI runs on x64.                                                             |
-| Linux            | x86_64 with glibc 2.38 or later: Ubuntu 24.04, Debian 13, Fedora 39 or later              |
-| Debian or Ubuntu | `sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`     |
+:::note[Start apps with `qode`, not `node`]
+`qode` is NodeGui's build of Node 24 that runs Qt's event loop, so you have to start desktop apps with `qode` rather than plain `node`. It executes TypeScript directly: `.mts` marks the file as an ES module, and `.ts` works too if your `package.json` sets `"type": "module"`.
+:::
 
-NodeGui downloads prebuilt Qt binaries, so there's nothing to compile. Its qode and add-on are built against glibc
-2.38, so older systems, such as Ubuntu 22.04 and Debian 12, can install them but not run them.
+## System requirements
 
-## Status
+| Platform | Requirements |
+| --- | --- |
+| macOS | No extra system packages (CI exercises Apple silicon) |
+| Windows | No extra system packages (CI exercises x64) |
+| Linux | x86_64 with glibc 2.38+ (Ubuntu 24.04, Debian 13, Fedora 39, or newer) |
 
-It works, and it's early. Effect UI is still unstable, so a change there can mean a breaking change here.
+On Debian and Ubuntu, also install the system graphics and desktop libraries:
 
-## Next
+```sh
+sudo apt install libopengl0 libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+```
 
-- [Elements and styles](/effect-ui-qt/guides/elements/)
-- [Packaging](/effect-ui-qt/guides/packaging/), to ship an app that runs without Node
-- [Examples](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples) on GitHub
-- [API reference](/effect-ui-qt/api/)
+:::caution[Older Linux distributions]
+NodeGui's prebuilt `qode` binary and native add-on are built against glibc 2.38. Older systems like Ubuntu 22.04 and Debian 12 will install the packages without error, then `qode` will fail to start at runtime. To run on an older host, use a supported release or run inside a container or VM based on one.
+:::
+
+## Stability
+
+`effect-ui-qt` works today, and it's early. Because `effect/ui` itself is still experimental, upstream changes there can mean breaking changes here.
+
+It runs out of the box on stock `@nodegui/nodegui`, and also detects an optional [NodeGui patch](/effect-ui-qt/guides/nodegui-patch/) that fixes layout flicker, wrapped-text sizing, controlled `textarea` carets, and extra `QtTest` input steps.
+
+## Where to go next
+
+- [Elements and styles](/effect-ui-qt/guides/elements/) to learn how widgets, flexbox layout, and stylesheets fit together
+- [Commands and Subscriptions](/effect-ui-qt/guides/commands-and-subscriptions/) to see how commands like `QtCommand.quit()` and window subscriptions work
+- [The NodeGui patch](/effect-ui-qt/guides/nodegui-patch/) to see what stock NodeGui misses and how to opt into the patched add-on
+- [Packaging](/effect-ui-qt/guides/packaging/) when you're ready to ship a standalone app that runs without Node
+- [Examples](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples) on GitHub for complete apps
+- [API reference](/effect-ui-qt/api/) for the full generated module documentation
