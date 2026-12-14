@@ -2,7 +2,7 @@
 
 A standalone cross-platform native desktop browser for [Effect Universe](https://github.com/jpowersdev/effect-universe) — built with `@jpowersdev/effect-ui-qt` the way an external app uses it, with stock NodeGui from npm and CMake packaging for macOS, Windows, and Linux.
 
-![Effect Universe Browser running on Linux](screenshot.png)
+![Effect Universe Browser running on Linux](effect-universe.png)
 
 ## Features
 
