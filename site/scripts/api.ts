@@ -84,7 +84,6 @@ for (const moduleName of modules) {
     seen.set(s, n + 1)
     return n === 0 ? s : `${s}-${n}`
   }
-  slug("Import") // The page's own headings come first.
   for (const [category, apis] of sorted) {
     slug(category)
     for (const api of apis) anchors.set(`${moduleName}.${api.apiName}`, slug(api.apiName))
@@ -191,6 +190,8 @@ const renderApi = (api: Api): string => {
 
 fs.rmSync(out, { recursive: true, force: true })
 
+const formatCategory = (category: string): string => category.replace(/\b\w/g, (c) => c.toUpperCase())
+
 const indexRows: Array<{ readonly testing: boolean; readonly row: string }> = []
 modules.forEach((moduleName, order) => {
   const file = model.files.find((f) => f.file === `src/${pageOf(moduleName)}.ts`)
@@ -208,12 +209,14 @@ modules.forEach((moduleName, order) => {
     "",
     link(prose, moduleName),
     "",
-    "## Import",
+    "<div class=\"api-import\">",
     "",
     "```ts\n" + importLine + "\n```",
     "",
+    "</div>",
+    "",
     ...[...categories].flatMap(([category, apis]) => [
-      `## ${category}`,
+      `## ${formatCategory(category)}`,
       "",
       ...apis.flatMap((api) => [renderApi(api), ""])
     ])

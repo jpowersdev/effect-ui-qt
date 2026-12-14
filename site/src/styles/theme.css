@@ -154,3 +154,59 @@
 :root[data-has-sidebar]:not([data-has-toc]) {
   --sl-content-width: 64rem;
 }
+
+/* Distinct treatment for categories (h2) vs. exported symbols (h3) on generated API module pages. */
+:root:has(.api-import) .api-import {
+  margin-top: 1.5rem;
+}
+:root:has(.api-import) .sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 3rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+:root:has(.api-import) .sl-markdown-content .sl-heading-wrapper.level-h2 h2 {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+:root:has(.api-import) .sl-markdown-content .sl-heading-wrapper.level-h3 {
+  margin-top: 2.25rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+:root:has(.api-import) .sl-markdown-content .sl-heading-wrapper.level-h2 + .sl-heading-wrapper.level-h3 {
+  margin-top: 1.25rem;
+}
+:root:has(.api-import) .sl-markdown-content .sl-heading-wrapper.level-h3 h3 {
+  font-family: var(--__sl-font-mono);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+:root:has(.api-import) starlight-toc ul > li > a {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-2);
+  margin-top: 0.5rem;
+}
+:root:has(.api-import) starlight-toc ul ul > li > a {
+  font-family: var(--__sl-font-mono);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sl-color-gray-3);
+  margin-top: 0;
+}
+:root:has(.api-import) starlight-toc ul ul > li > a[aria-current="true"] {
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
+}
