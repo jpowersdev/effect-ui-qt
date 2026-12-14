@@ -41,6 +41,7 @@ export default defineConfig({
         }
       ],
       customCss: ["./src/styles/theme.css"],
+      components: { Footer: "./src/components/Footer.astro" },
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/jpowersdev/effect-ui-qt" }],
       editLink: { baseUrl: "https://github.com/jpowersdev/effect-ui-qt/edit/main/site/" },
       sidebar: [
