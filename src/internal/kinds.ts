@@ -35,7 +35,7 @@ import type {
 import * as Arr from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import type * as Qt from "../Qt.ts"
-import { hasItemOwnership, hasTextCursor, nodegui } from "./nodegui.ts"
+import { attachFlexLayout, hasItemOwnership, hasTextCursor, nodegui } from "./nodegui.ts"
 import { text } from "./text.ts"
 
 /** What a kind can ask of the host. */
@@ -82,11 +82,7 @@ export interface Kind {
 const num = (value: unknown) => Number(value)
 const bool = (value: unknown) => Boolean(value)
 
-const flex = (widget: QWidget): QWidget => {
-  const { FlexLayout } = nodegui()
-  widget.setLayout(new FlexLayout())
-  return widget
-}
+const flex = (widget: QWidget): QWidget => attachFlexLayout(widget)
 
 const range = (node: { setRange(min: number, max: number): void }, value: unknown, ctx: Ctx) => {
   const [min, max] = (value as readonly [number, number] | undefined) ?? [0, 99]

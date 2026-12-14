@@ -44,7 +44,7 @@ import * as Renderer from "effect/ui/Renderer"
 import type * as View from "effect/ui/View"
 import * as Dialogs from "./internal/dialogs.ts"
 import { type Ctx, getKinds, type Kind } from "./internal/kinds.ts"
-import { isAlive, isLoaded, loadNodeGui, nodegui } from "./internal/nodegui.ts"
+import { attachFlexLayout, isAlive, isLoaded, loadNodeGui, nodegui, releaseFlexLayout } from "./internal/nodegui.ts"
 import * as Pointer from "./internal/pointer.ts"
 import * as Style from "./internal/style.ts"
 import { text } from "./internal/text.ts"
@@ -835,14 +835,20 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
     layout?.activate()
   }
 
+  const dispose = (node: Obj): void => {
+    if (options?.dispose === undefined) node.deleteLater()
+    else options.dispose(node)
+  }
+
   // Drops what the host holds on a subtree Qt is about to delete. Its widgets
   // live a little longer (see `free`) and can still get events, a focus-out or
   // a mouse release: with their handlers gone, those reach no component.
-  const forget = (node: HostNode): void => {
+  const forget = (node: HostNode, root: boolean): void => {
     if (focused === node) focused = undefined
     events.delete(node)
     if (node instanceof QScrollArea) scrollAreas.delete(node)
     if (isObj(node)) {
+      if (freed.has(node)) return
       freed.add(node)
       pendingRevert.delete(node)
       if (node instanceof QWidget) {
@@ -850,6 +856,15 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
         hidden.delete(node)
         stale.delete(node)
         reshown.delete(node)
+        releaseFlexLayout(contentOf(node))
+      }
+      if (node instanceof QMenuBar || node instanceof QMenu) {
+        if (isAlive(node)) {
+          for (const action of menuEntries.get(node) ?? []) {
+            if (isAlive(action)) node.removeAction(action)
+          }
+        }
+        menuEntries.delete(node)
       }
       if (node instanceof QMenuBar) {
         const owner = menuBarOwner.get(node)
@@ -857,13 +872,24 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
           menuBarOwner.delete(node)
           if (menuBars.get(owner) === node) menuBars.delete(owner)
         }
+        if (isAlive(node)) node.hide()
       }
+      if (node instanceof QMainWindow) {
+        windows.drop(node)
+        closing.add(node)
+        if (isAlive(node)) node.close()
+      }
+      if (node instanceof QSystemTrayIcon && isAlive(node)) node.hide()
       overlays.delete(node)
       dirtyMenus.delete(node)
       options?.onFree?.(node)
-    }
-    if (isObj(node)) {
-      for (const child of children.get(node) ?? []) forget(child)
+      for (const child of children.get(node) ?? []) forget(child, false)
+      // Overlays (`window`, `menuBar`, `contextMenu`, `tray`) and menu entries
+      // (`menu`, `action`, `separator`) aren't Qt children of their host
+      // parent, so Qt won't delete them with `root`: dispose them explicitly.
+      if (!root && (kindOf(node)?.overlay === true || node instanceof QMenu || node instanceof QAction)) {
+        dispose(node)
+      }
     }
   }
 
@@ -878,15 +904,8 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
   // as tests do), the deletion never happens: such a harness deletes the node
   // itself, through `dispose`.
   const free = (node: Obj): void => {
-    forget(node)
-    if (node instanceof QMainWindow) {
-      windows.drop(node)
-      closing.add(node)
-      node.close()
-    }
-    if (node instanceof QSystemTrayIcon) node.hide()
-    if (options?.dispose === undefined) node.deleteLater()
-    else options.dispose(node)
+    forget(node, true)
+    dispose(node)
   }
 
   return {
@@ -1081,7 +1100,8 @@ const makeUntracedHost = (options?: MakeHostOptions): Renderer.Host<HostNode> =>
       // Usually the window closes next. If it stays, paint again once the
       // teardown is done, or when something mounts into it.
       // oxlint-disable-next-line effecttsgo/global-timers -- a synchronous host hook, outside any fiber: thaw once the teardown is done
-      setTimeout(() => thaw(container), 0)
+      const timer = setTimeout(() => thaw(container), 0)
+      timer.unref()
     },
 
     parentOf(node) {
@@ -1288,23 +1308,23 @@ const quitting = new WeakSet<QMainWindow>()
 export const openWindow = (options?: WindowOptions): Effect.Effect<Window, never, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.gen(function*() {
-      const { FlexLayout, QMainWindow, QWidget } = yield* loadNodeGui
+      const { QMainWindow, QWidget } = yield* loadNodeGui
       const closed = yield* Deferred.make<void>()
       const window = new QMainWindow()
       windowStacks.set(window, makeWindowStack())
       if (options?.title !== undefined) window.setWindowTitle(options.title)
       window.resize(options?.width ?? 480, options?.height ?? 320)
-      const root = new QWidget()
+      const root = attachFlexLayout(new QWidget())
       root.setObjectName("root")
-      root.setLayout(new FlexLayout())
       window.setCentralWidget(root)
       return { window, root, closed }
     }),
-    ({ window }) =>
+    ({ root, window }) =>
       Effect.sync(() => {
         windowStacks.get(window)?.drop(window)
         windowStacks.delete(window)
         quitting.add(window)
+        releaseFlexLayout(root)
         window.close()
         // Its close may be what ended the scope, and Qt is still delivering
         // it: delete once Qt's event loop is back in control.
