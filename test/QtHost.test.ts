@@ -1,17 +1,21 @@
 // Real Qt widgets in an offscreen window, driven through Qt's own signals.
 import { assert, describe, it } from "@effect/vitest"
 import {
+  QAction,
   QApplication,
   QCheckBox,
   QComboBox,
   QLabel,
   QLineEdit,
+  QMainWindow,
+  QMenu,
+  QMenuBar,
   QPlainTextEdit,
   QScrollArea,
   type QWidget
 } from "@nodegui/nodegui"
 import { Array as Arr, Context, Deferred, Effect, Exit, Layer, Option, Schema, String as Str } from "effect"
-import { Component, UiSchema, type View } from "effect/ui"
+import { Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Locator, TestHost } from "effect/ui/testing"
 import { Qt, QtCommand, QtHost, QtKeyboard, QtSubscription } from "../src/index.ts"
 import { QtPlay, QtTest } from "../src/testing/index.ts"
@@ -391,6 +395,8 @@ describe("QtHost on real widgets", () => {
 })
 
 describe("closing a mount's scope", () => {
+  const native = (node: unknown) => (node as { native: unknown }).native
+
   it.effect("deletes the app's widgets and its window", () =>
     Effect.gen(function*() {
       const { count, window } = yield* Effect.scoped(Effect.gen(function*() {
@@ -398,9 +404,99 @@ describe("closing a mount's scope", () => {
         return { count: app.find("#count"), window: app.window }
       }))
       // NodeGui clears a wrapper when Qt deletes its object.
-      const native = (node: unknown) => (node as { native: unknown }).native
       assert.isNull(native(count), "a widget of the app")
       assert.isNull(native(window), "the window")
+    }))
+
+  it.effect("deletes FlexLayouts before their widgets and disposes nested menus and overlays", () =>
+    Effect.gen(function*() {
+      const Msg = UiSchema.TaggedEnum({ Ping: {} })
+      const Chrome = Qt.component({ name: "Chrome", model: Schema.Void, message: Msg }).make({
+        init: () => undefined,
+        update: { Ping: () => undefined },
+        view: (h) =>
+          h.view.attr("id", "outer").children(
+            h.menuBar.children(
+              h.menu.title("File").children(
+                h.action.on("triggered", Msg.Ping()).children("Ping")
+              )
+            ),
+            h.scrollView.attr("id", "scroller").children(
+              h.view.attr("id", "inner").children(h.text.children("Row"))
+            ),
+            h.window.title("Extra").children(h.text.children("Extra body"))
+          )
+      })
+      const created: Array<object> = []
+      let outerLayout: unknown
+      let innerLayout: unknown
+      let scrollContentLayout: unknown
+      let outerLayoutBeforeDelete: unknown = "unset"
+      let innerLayoutBeforeDelete: unknown = "unset"
+      let scrollContentLayoutBeforeDelete: unknown = "unset"
+      const captured = yield* Effect.scoped(Effect.gen(function*() {
+        const doomed: Array<any> = []
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            for (const node of doomed.splice(0)) {
+              if (native(node) !== null) node.delete()
+            }
+          })
+        )
+        let opened: QMainWindow | undefined
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            if (opened !== undefined) doomed.push(opened)
+          })
+        )
+        const win = yield* QtHost.openWindow({ width: 320, height: 240 })
+        opened = win.window
+        const rootLayout = win.root.layout()
+        const host = QtHost.makeHost({
+          window: win.window,
+          onCreate: (node) => created.push(node),
+          dispose: (node) => {
+            if ("objectName" in node && (node as QWidget).objectName() === "outer") {
+              outerLayoutBeforeDelete = native(outerLayout)
+              innerLayoutBeforeDelete = native(innerLayout)
+              scrollContentLayoutBeforeDelete = native(scrollContentLayout)
+            }
+            doomed.push(node)
+          }
+        })
+        const services = yield* QtHost.makeWindowServices(win)
+        yield* Effect.provideContext(
+          Renderer.mount(Chrome, {}, win.root),
+          services.pipe(Context.add(Renderer.Renderer, { host }))
+        )
+        const outer = Option.getOrThrow(
+          Arr.findFirst(created, (n): n is QWidget => "objectName" in n && (n as QWidget).objectName() === "outer")
+        )
+        const inner = Option.getOrThrow(
+          Arr.findFirst(created, (n): n is QWidget => "objectName" in n && (n as QWidget).objectName() === "inner")
+        )
+        const scroller = Option.getOrThrow(
+          Arr.findFirst(created, (n): n is QScrollArea => n instanceof QScrollArea)
+        )
+        outerLayout = outer.layout()
+        innerLayout = inner.layout()
+        scrollContentLayout = scroller.widget()?.layout()
+        const menuBar = Option.getOrThrow(Arr.findFirst(created, (n): n is QMenuBar => n instanceof QMenuBar))
+        const menu = Option.getOrThrow(Arr.findFirst(created, (n): n is QMenu => n instanceof QMenu))
+        const action = Option.getOrThrow(Arr.findFirst(created, (n): n is QAction => n instanceof QAction))
+        const extraWindow = Option.getOrThrow(
+          Arr.findFirst(created, (n): n is QMainWindow => n instanceof QMainWindow)
+        )
+        return { action, extraWindow, menu, menuBar, rootLayout, window: win.window }
+      }))
+      assert.isNull(outerLayoutBeforeDelete, "outer FlexLayout deleted before outer widget")
+      assert.isNull(innerLayoutBeforeDelete, "inner FlexLayout deleted before inner widget")
+      assert.isNull(scrollContentLayoutBeforeDelete, "scrollView content FlexLayout deleted before widget")
+      assert.isNull(native(captured.rootLayout), "root FlexLayout deleted")
+      assert.isNull(native(captured.menuBar), "menuBar disposed")
+      assert.isNull(native(captured.menu), "menu disposed")
+      assert.isNull(native(captured.action), "action disposed")
+      assert.isNull(native(captured.extraWindow), "extra window disposed")
     }))
 })
 

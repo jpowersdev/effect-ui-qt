@@ -64,6 +64,31 @@ export const nodegui = (): NodeGui => {
  */
 export const isAlive = (node: object): boolean => (node as { native?: unknown }).native != null
 
+// NodeGui widgets inherit `QWidget` before `NodeWidget` (`FlexItem`), so C++
+// runs `~FlexItem()` — freeing the widget's Yoga node — before `~QWidget()`
+// deletes its `FlexLayout`, whose `~FlexLayout()` still reads and mutates that
+// Yoga node. Deleting the layout while the widget is alive avoids the
+// use-after-free (and stops stock NodeGui's 10ms layout timer) and clears the
+// widget's layout pointer so `~QWidget()` skips it.
+const flexLayouts = new WeakMap<NG.QWidget, NG.FlexLayout>()
+
+/** Attaches a tracked `FlexLayout` to `widget`. */
+export const attachFlexLayout = <W extends NG.QWidget>(widget: W): W => {
+  const { FlexLayout } = nodegui()
+  const layout = new FlexLayout()
+  widget.setLayout(layout)
+  flexLayouts.set(widget, layout)
+  return widget
+}
+
+/** Deletes a widget's tracked `FlexLayout` while its Yoga node is still alive. */
+export const releaseFlexLayout = (widget: NG.QWidget): void => {
+  const layout = flexLayouts.get(widget)
+  if (layout === undefined) return
+  flexLayouts.delete(widget)
+  if (isAlive(layout)) layout.delete()
+}
+
 /** Whether the NodeGui patch's `QWidget.simulate` test helper is present. */
 export const hasSimulate = (): boolean =>
   typeof (nodegui().QWidget.prototype as { simulate?: unknown }).simulate === "function"
