@@ -93,7 +93,7 @@ node. macOS and Windows need nothing else. Linux needs x86_64 and glibc 2.38 or 
 
 - [Getting started](https://jpowersdev.github.io/effect-ui-qt/getting-started/)
 - [Guides](https://jpowersdev.github.io/effect-ui-qt/guides/elements/): elements and styles, inputs, data views, menus and windows, keyboard and mouse,
-  Commands and Subscriptions, testing, hot reload, Query and RouterStack, packaging
+  Commands and Subscriptions, testing, hot reload, Query and RouterStack, packaging, and [the NodeGui patch](https://jpowersdev.github.io/effect-ui-qt/guides/nodegui-patch/)
 - [API reference](https://jpowersdev.github.io/effect-ui-qt/api/)
 - [Examples](https://github.com/jpowersdev/effect-ui-qt/tree/main/examples)
 - [Contributing](https://github.com/jpowersdev/effect-ui-qt/blob/main/CONTRIBUTING.md): working on this repository, and the NodeGui patch
@@ -104,7 +104,7 @@ node. macOS and Windows need nothing else. Linux needs x86_64 and glibc 2.38 or 
 breaking change here. It needs `effect` 4.2 or later, which includes Effect UI as `effect/ui`.
 CI runs the Effect Universe example on Linux, macOS (Apple silicon) and Windows (x64), and the full
 test suite on Linux. An app gets stock NodeGui, which works with a few limits; this repository
-develops against [a patched one](https://github.com/jpowersdev/effect-ui-qt/blob/main/CONTRIBUTING.md#the-nodegui-patch).
+develops against [a patched one](https://jpowersdev.github.io/effect-ui-qt/guides/nodegui-patch/).
 
 ## License
 

@@ -206,7 +206,7 @@ export const onActivationChange = <Msg>(
  * **Example** (Refusing to close with unsaved changes)
  *
  * ```ts
- * subscriptions: (model) => [
+ * subscriptions: ({ model }) => [
  *   QtSubscription.onCloseRequested(() => model.dirty ? Msg.AskedToClose() : undefined)
  * ]
  * ```
